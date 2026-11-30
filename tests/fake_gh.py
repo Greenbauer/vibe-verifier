@@ -3,6 +3,8 @@
 directory instead of GitHub and records every call, so a test can assert what was written.
 
     FAKE_GH_ROOT/<owner>/<name>/<path>   the file `gh api repos/<owner>/<name>/contents/<path>` returns
+    FAKE_GH_ROOT/<owner>/<name>/.at/<ref>/<path>  the same file read with `?ref=<ref>`, once any file is served
+                                         for that ref (a ref with none reads the files above)
     FAKE_GH_ROOT/<owner>/<name>/.broken  make every read of that repository fail with HTTP 500
     FAKE_GH_ROOT/<owner>/<name>/.open-pr an already-open pin-bump PR, served to the head query
     FAKE_GH_ROOT/<owner>/<name>/.ref-exists  the bump branch already exists: creating it answers HTTP 422
@@ -38,6 +40,7 @@ import base64
 import json
 import os
 import sys
+from urllib.parse import unquote
 
 root = os.environ["FAKE_GH_ROOT"]
 argv = sys.argv[1:]
@@ -148,8 +151,9 @@ if argv[:1] == ["api"]:
         print("gh: Not Found (HTTP 404)", file=sys.stderr)
         sys.exit(1)
     if "/contents/" in endpoint:
-        path = endpoint.split("/contents/", 1)[1].split("?")[0]
-        target = os.path.join(root, repo, path)
+        path, _, query = endpoint.split("/contents/", 1)[1].partition("?")
+        at_ref = os.path.join(root, repo, ".at", unquote(query[len("ref="):])) if query.startswith("ref=") else ""
+        target = os.path.join(at_ref if os.path.isdir(at_ref) else os.path.join(root, repo), path)
         if os.path.isdir(target):
             print(json.dumps([{"name": name, "path": path + "/" + name, "type": "file"}
                               for name in sorted(os.listdir(target)) if os.path.isfile(os.path.join(target, name))]))

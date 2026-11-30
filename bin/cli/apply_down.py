@@ -34,7 +34,7 @@ def bump_plan(args, target, wrapper=None):
 def repo_plan(args, target, wrapper, head, repo):
     """(planned bumps, skipped reasons) for one repository of bump_plan."""
     try:
-        stub, (state, sha), texts = read_stub(repo, wrapper)
+        stub, (state, sha), texts = read_stub(repo, wrapper, args._read_at.get(repo.lower()))
     except CannotRead as error:
         return [], [(repo, "could not read: %s" % error)]
     is_wrapper = wrapper is not None and repo == wrapper.repo
@@ -52,11 +52,28 @@ def repo_plan(args, target, wrapper, head, repo):
     return planned, skipped
 
 
-def read_stub(repo, wrapper):
-    """(the stub or None, its (state, pin), the workflows): the workflows only where a bump may read them."""
-    stub = gh_file(repo, STUB_PATH)
+def read_stub(repo, wrapper, ref=None):
+    """(the stub or None, its (state, pin), the workflows): the workflows only where a bump may read them. All of it
+    at `ref` when given (--read-at), which is said, else on the default branch."""
+    if ref:
+        print("%-32s read at %s, not its default branch" % (repo, ref[:10] if _pin_bump.is_sha(ref) else ref))
+    stub = gh_file(repo, STUB_PATH, ref)
     state, sha = stub_status(stub)
-    return stub, (state, sha), workflow_texts(repo) if state == "ok" or wrapper else {}
+    return stub, (state, sha), workflow_texts(repo, ref) if state == "ok" or wrapper else {}
+
+
+def read_at(args):
+    """({repository in lower case: ref} from --read-at, None) or (None, why it is refused). A plan read at a pull
+    request's commit says what the bump will do once that pull request merges; a bump is always written from the
+    default branch. A repository the run does not read is not read at the ref either."""
+    if not args.read_at:
+        return {}, None
+    repo, _, ref = args.read_at.partition("=")
+    if not (repo and ref):
+        return None, "--read-at takes OWNER/NAME=REF, not %s" % args.read_at
+    if args.act or args.confirm:
+        return None, "--read-at only plans: a bump is written from the default branch, so drop --act and --confirm"
+    return {repo.lower(): ref}, None
 
 
 def stub_skipped(args, repo, stub, state, pinned, calls):
@@ -125,6 +142,9 @@ def ruleset_plan(wrapper):
 
 def apply_down(args):
     wrapper, error = load_wrapper(args)
+    if error:
+        return fail(error)
+    args._read_at, error = read_at(args)
     if error:
         return fail(error)
     target, code = bump_target(args, wrapper)
@@ -276,4 +296,6 @@ def add_arguments(parser):
     parser.add_argument("--wrapper", metavar="PATH", help="a checkout of a wrapper repository: bump its catalog pins, its "
                         "callers' pins of its workflows and its organization's ruleset pins")
     parser.add_argument("--wrapper-ref", default="origin/main", help="the wrapper ref pins move to (default: origin/main)")
+    parser.add_argument("--read-at", metavar="OWNER/NAME=REF", default=None, help="plan only: read that repository's "
+                        "workflows at REF instead of its default branch, as a pull request's own dry run does")
     _pin_bump.add_arguments(parser)

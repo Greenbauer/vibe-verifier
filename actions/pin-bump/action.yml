@@ -64,6 +64,11 @@ runs:
         [ -n "$LANE" ] && args+=(--lane "$LANE")
         [ "$NOW" = true ] && args+=(--now)
         [ "$ACT" = true ] && args+=(--act)
+        # A pull request's dry run judges that pull request: when this repository is one the run reads (it is
+        # listed, or is the wrapper), its workflows are read at the run's commit (the pull request merged into its
+        # base), not on the default branch. Otherwise a pull request that clears what holds a bump stays red until
+        # after it merges.
+        [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$ACT" != true ] && args+=(--read-at "$GITHUB_REPOSITORY=$GITHUB_SHA")
         [ "$MERGE" = true ] && args+=(--merge)
         set -f   # the list is split on spaces and new lines, never expanded as file names
         for repo in $REPOS; do args+=(--repo "$repo"); done

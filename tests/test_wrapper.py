@@ -256,6 +256,17 @@ class Wrapper(unittest.TestCase):
         self.assertEqual(len([c for c in self.calls() if c["method"] == "PR"]), 1)
         self.assertEqual([c for c in self.calls() if c["endpoint"].startswith("orgs/")], [])
 
+    def test_a_plan_read_at_a_commit_judges_the_wrappers_workflows_there(self):
+        # A wrapper has no stub: its pull request's dry run reads its workflows at that pull request's commit.
+        self.repo("acme/ci", workflows={"vibe-verifier.yml": gate_workflow(self.old)})
+        self.repo("acme/ci/.at/c0ffee", workflows={"vibe-verifier.yml": gate_workflow(self.new)})
+        stale = self.apply_down("--auto", "--min-age-hours", "0")
+        self.assertIn("%s -> %s" % (self.old[:10], self.new[:10]), stale.stdout)
+        result = self.apply_down("--auto", "--min-age-hours", "0", "--read-at", "acme/ci=c0ffee")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn(" -> ", result.stdout)
+        self.assertIn("nothing to bump", result.stdout)
+
     def test_a_wrapper_that_is_not_a_checkout_with_an_origin_is_refused(self):
         bare = make_repo(self, {"README.md": "1"})
         result = runner("consumers", "--source", self.source, "--source-ref", "main", "--wrapper", bare,
