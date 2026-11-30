@@ -130,9 +130,13 @@ jobs:
 - **`fetch-depth: 0`** so the checkout has main's history for the merge. `persist-credentials: false`
   keeps the token out of the workspace's git config; `prepare` then sends `token` with its one fetch.
 - **The check job runs pull request code with the default branch's trust.** It is a `push` workflow, so
-  a pull request's install scripts and tests run where main's caches and push-time secrets are within
-  reach. Save no cache from it (no `actions/cache` save, no `setup-node` `cache:`; restore-only at most),
-  give it no secret and no protected environment, and keep install scripts off (`npm ci --ignore-scripts`).
+  a pull request's tests run where main's push-time secrets and cache scope are within reach. Give it no
+  secret and no protected environment, keep install scripts off (`npm ci --ignore-scripts`), and add no
+  cache step that saves. That is not enough to protect the cache: code running in the job can write to
+  main's cache scope without a cache step. So no privileged workflow (release, deploy, anything with
+  secrets) should restore a cache that the default branch can write, and for stronger isolation run the
+  quick checks in a container with no access to the runner's process or environment. Forks are already
+  left out of the list.
 - **The concurrency group cancels an older run** when main moves again: only the newest main matters.
 - **Permissions:** `contents: read` for the checkout and the fetch, `pull-requests: read` for the list.
   Nothing more: the action writes nothing.
