@@ -7,10 +7,12 @@ updating any pull request (an update starts its whole CI again). Two commands, o
 
   list      reads the open pull requests in one GraphQL call and writes the ones to test as a matrix:
             into the default branch, not drafts, not from forks, with none of --skip-labels (compared
-            without case), oldest first, at most --max. Outputs `matrix` (a JSON array of
-            {number, head_sha, head_ref}) and `count`.
+            without case), oldest first, at most --max. Outputs `numbers` (a JSON array of their
+            numbers, the matrix), `heads` (a JSON object from each number to the head the list read)
+            and `count`. The matrix holds numbers alone because GitHub adds every matrix value to a
+            job's plain name: the jobs read `<name> (552)`.
   prepare   in a checkout of the repository, fetches refs/pull/<number>/head and checks out a merge of
-            --base-sha into --head-sha: first parent the pull request's head, second parent main, so
+            --base-sha into the head --heads (the list's `heads`) names for --number: first parent the pull request's head, second parent main, so
             HEAD^1..HEAD is exactly what main brought. Outputs `merged` (true or false), `skipped`
             (moved, up-to-date, conflict, or empty), `pr-head`, `main`, and `merge-sha` when merged.
             A head that moved since the list (its own CI tests the new one), a head that already has
@@ -74,7 +76,7 @@ def plan(pulls, default, skip, cap):
         if reason:
             lines.append("#%d skipped: %s" % (pull["number"], reason))
             continue
-        entries.append({"number": pull["number"], "head_sha": pull["headRefOid"], "head_ref": pull["headRefName"]})
+        entries.append({"number": pull["number"], "head_sha": pull["headRefOid"]})
         lines.append("#%d listed: %s at %s" % (pull["number"], pull["headRefName"], pull["headRefOid"][:7]))
     return entries, lines
 
@@ -94,7 +96,9 @@ def list_pulls(args):
         print("More than 100 are open; only the oldest 100 were read.")
     for line in lines:
         print(line)
-    output(matrix=json.dumps(entries, separators=(",", ":")), count=len(entries))
+    output(numbers=json.dumps([entry["number"] for entry in entries]),
+           heads=json.dumps({str(entry["number"]): entry["head_sha"] for entry in entries}, separators=(",", ":")),
+           count=len(entries))
     return 0
 
 
@@ -144,6 +148,11 @@ def merge(args):
 
 
 def prepare(args):
+    try:
+        args.head_sha = json.loads(args.heads)[str(args.number)]
+    except (ValueError, KeyError, TypeError):
+        print("::error::the list's heads name no head for pull request #%d: %s" % (args.number, args.heads[:200]))
+        return 1
     fetched = git("fetch", "--no-tags", "--quiet", "origin", "+refs/pull/%d/head" % args.number,
                   env=fetch_env(os.environ.get("GH_TOKEN", "")))
     if fetched.returncode != 0:
@@ -169,7 +178,7 @@ def main(argv=None):
     listing.add_argument("--max", type=int, default=15)
     preparing = commands.add_parser("prepare")
     preparing.add_argument("--number", type=int, required=True)
-    preparing.add_argument("--head-sha", required=True)
+    preparing.add_argument("--heads", required=True)
     preparing.add_argument("--base-sha", required=True)
     args = parser.parse_args(argv)
     return list_pulls(args) if args.command == "list" else prepare(args)
