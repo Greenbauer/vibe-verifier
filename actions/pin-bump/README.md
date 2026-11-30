@@ -73,6 +73,20 @@ Every run prints each bump's outcome, the plan and the decision in the job summa
 plan said (merged, bumped, waiting, or nothing to do). Exit 1: a bump is held. Exit 2: something could not be read or
 written.
 
+## On a pull request
+
+Run from a `pull_request` trigger with `act` not true (a pull request that changes the calling workflow, as a
+dry run), the action reads the calling repository's own workflows at that run's commit, the pull request merged
+into its base, and prints a line saying so. That holds when the calling repository is one the run reads: it is
+listed in `repositories`, or it is the `wrapper`. A calling repository that only bumps others has none of its
+own workflows read, at any commit. Every other repository listed, and every run that acts, is read on its
+default branch. So the check on a pull request says what the next scheduled run will do once that pull
+request merges: a pull request that clears what holds a bump (it copies the review workflow again, or already
+carries the pins) is green before it merges, and one that would bring a hold in is red. Until 2026-11-30 that
+dry run read the default branch whatever it ran on, so the check on a pull request that fixed a hold could
+pass only after its own merge. By hand it is `apply-down --read-at OWNER/NAME=REF`, which only plans: with
+`--act` or `--confirm` it is refused, because a bump is always written from the default branch.
+
 ## Running it
 
 From a workflow in a CI repository of the owner whose repositories it bumps, on that owner's runner lane,
