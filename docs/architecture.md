@@ -182,6 +182,10 @@ An update is a new head, so every per-head verdict is established again for it: 
 
 [`actions/affected-tests`](../actions/affected-tests/README.md) lists the test files a pull request's changes can affect, from a static import graph of the head plus every test that reads files, starts a process or uses a database, and the consumer's own test job runs that list. It is not a verification layer and issues no verdict: the tests still pass or fail the job. It errs toward running more: anything it cannot see into (a lockfile, a tsconfig, a test runner's config, a dependency change, no readable base, a push to main) means every test runs, and its report mode names any test a full run failed that it would have left out, so a repository can measure it before trusting it.
 
+### 11. Against main (optional)
+
+[`actions/against-main`](../actions/against-main/README.md) tests each open pull request merged with the default branch's new head, after every push to it, with the repository's own quick checks. It is a report, not a verification layer: it writes nothing to a pull request (no push, comment, label, status or check on its head), and the merge it tests exists only on the runner. A pull request whose head moved since the list, that already has the new main, or that conflicts with it is skipped; its own CI or pull sync owns those.
+
 ## Layer boundary
 
 The gates work without the dashboard and the lanes kit. Code under `gates/`, `harnesses/`, `actions/` and `bin/` never imports or loads code from `dashboard/` (layer 7) or `lanes/` (layer 8), so a repository can use the gates, harnesses and actions with neither directory present. The dependency points one way: the dashboard may read gates (`dashboard/merge_grant.py` loads `gates/_merge_grant.py`, so the badge and the merge guard give one answer), and the reverse is not allowed. Code both sides need lives in `gates/`.

@@ -251,6 +251,10 @@ It binds to loopback, can optionally sit behind a trusted private HTTPS proxy, a
 
 After a merge, every other open pull request is behind the default branch. The optional [pull sync action](actions/pull-sync/README.md) updates them with GitHub's own "update branch", a few at a time so the runners are not flooded: ready pull requests first, the rest about once a day, never one with checks running (unless the default branch merges only up-to-date heads, where those checks could never count and are replaced at once), and never past a cap on how many updates may be in flight. A pull request that conflicts is labelled `sync-conflict` and left to its owner. It is a dry run until told to act.
 
+## Against main
+
+When the default branch moves, an open pull request can break without changing. The optional [against-main action](actions/against-main/README.md) finds that without updating any pull request: on each push to the default branch it lists the open pull requests (not drafts, not forks, none labelled `parked` or `no-auto-sync`, at most 15, oldest first), and a matrix job checks out each one's head merged with the new main and runs the repository's own quick checks on it. The merge never leaves the runner, and nothing is written to a pull request: it is report mode, the evidence for merging main only right before a merge instead of into every pull request each time main moves.
+
 ## Preview address
 
 A pull request's preview has one address, and the job that sets the preview up is the one that knows it. The optional [preview action](actions/preview/README.md) records that address on the pull request's head as a `preview` commit status, and every check that tests the preview waits for that job and reads the address, instead of each reading the host's deployment records and guessing which build to test. A preview with a branch database of its own records that database too, so no check has to find it again by name.
