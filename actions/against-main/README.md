@@ -14,8 +14,8 @@ merge.
 
 One workflow, on every push to the default branch, in two jobs.
 
-1. **`mode: list`** reads the open pull requests in one GraphQL call and writes a matrix of the ones to
-   test: into the default branch, not drafts, not from forks, and carrying none of `skip-labels`
+1. **`mode: list`** reads the open pull requests in one GraphQL call and writes the numbers of the ones
+   to test, the matrix, with the head it read for each: into the default branch, not drafts, not from forks, and carrying none of `skip-labels`
    (`parked no-auto-sync` by default; separated by spaces, compared without case). Oldest first, at most
    `max` (15). The step summary has one line per pull request: listed, or skipped and why.
 2. **`mode: prepare`**, in each matrix job, after a checkout of the repository: fetches the pull request's
@@ -49,20 +49,22 @@ belongs to the pushed main commit, so the report is that commit's checks list an
 | `skip-labels` | list | `parked no-auto-sync` | Pull requests with any of these are left out |
 | `max` | list | `15` | At most this many, oldest first |
 | `number` | prepare | | `matrix.number` |
-| `head-sha` | prepare | | `matrix.head_sha`, the head the list read |
+| `heads` | prepare | | The list's `heads` output, the head the list read for each pull request |
 | `base-sha` | prepare | `github.sha` | The new main |
 
 | Output | Mode | |
 |---|---|---|
-| `matrix` | list | JSON array of `{number, head_sha, head_ref}`, for `fromJSON` in `strategy.matrix.include` |
-| `count` | list | How many entries `matrix` has |
+| `numbers` | list | JSON array of the pull requests' numbers, for `fromJSON` in `strategy.matrix.number` |
+| `heads` | list | JSON object from each listed number to the head the list read, for `prepare` |
+| `count` | list | How many entries `numbers` has |
 | `merged` | prepare | `true` when the workspace is the merge, else `false` |
 | `skipped` | prepare | `moved`, `up-to-date`, `conflict`, or empty when merged |
 | `pr-head` | prepare | The pull request's head, the merge's first parent |
 | `main` | prepare | The new main, the merge's second parent |
 | `merge-sha` | prepare | The merge commit, when merged |
 
-A list that cannot be read, a fetch that fails, or a `base-sha` the checkout lacks fails the step.
+A list that cannot be read, a `heads` that names no head for `number`, a fetch that fails, or a `base-sha`
+the checkout lacks fails the step.
 
 ## Running it
 
@@ -88,7 +90,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      matrix: ${{ steps.list.outputs.matrix }}
+      numbers: ${{ steps.list.outputs.numbers }}
+      heads: ${{ steps.list.outputs.heads }}
       count: ${{ steps.list.outputs.count }}
     steps:
       - id: list
@@ -105,7 +108,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.list.outputs.matrix) }}
+        number: ${{ fromJSON(needs.list.outputs.numbers) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,7 +119,7 @@ jobs:
         with:
           mode: prepare
           number: ${{ matrix.number }}
-          head-sha: ${{ matrix.head_sha }}
+          heads: ${{ needs.list.outputs.heads }}
       - name: Quick checks
         if: steps.prepare.outputs.merged == 'true'
         run: |
@@ -127,6 +130,9 @@ jobs:
           npm test
 ```
 
+- **The check job's name has no expression.** GitHub adds each matrix value to a plain name, so the jobs
+  read `Open PRs with main (552)`. A name built from `${{ matrix.number }}` shows that expression unfilled
+  in main's checks whenever the job is skipped because no pull request was listed.
 - **`fetch-depth: 0`** so the checkout has main's history for the merge. `persist-credentials: false`
   keeps the token out of the workspace's git config; `prepare` then sends `token` with its one fetch.
 - **The check job runs pull request code with the default branch's trust.** It is a `push` workflow, so

@@ -3,7 +3,7 @@ description: Report mode. After the default branch moves, list the open pull req
 inputs:
   mode:
     description: >-
-      `list` writes the matrix of open pull requests to test; `prepare`, in a checkout of the repository,
+      `list` writes the open pull requests to test; `prepare`, in a checkout of the repository,
       checks out one pull request's head merged with `base-sha`.
     required: true
   token:
@@ -23,20 +23,25 @@ inputs:
   number:
     description: To prepare, the pull request's number (`matrix.number`).
     default: ""
-  head-sha:
-    description: To prepare, the head the list read (`matrix.head_sha`). A pull request whose head moved since is skipped.
+  heads:
+    description: >-
+      To prepare, the list's `heads` output: the head the list read for each pull request. A pull request
+      whose head moved since is skipped.
     default: ""
   base-sha:
     description: To prepare, the default branch's new head, merged into the pull request's head.
     default: ${{ github.sha }}
 outputs:
-  matrix:
+  numbers:
     description: >-
-      `list`: a JSON array of {number, head_sha, head_ref}, read with fromJSON into
-      `strategy.matrix.include`.
-    value: ${{ steps.run.outputs.matrix }}
+      `list`: a JSON array of the pull requests' numbers, for `strategy.matrix.number` through fromJSON.
+      Numbers alone, so a plain job name reads `<name> (552)`.
+    value: ${{ steps.run.outputs.numbers }}
+  heads:
+    description: "`list`: a JSON object from each listed number to the head the list read, for `prepare`'s `heads`."
+    value: ${{ steps.run.outputs.heads }}
   count:
-    description: "`list`: how many pull requests the matrix holds. Skip the matrix job when it is 0."
+    description: "`list`: how many pull requests `numbers` holds. Skip the matrix job when it is 0."
     value: ${{ steps.run.outputs.count }}
   merged:
     description: "`prepare`: `true` when the workspace is the merge, else `false`. Run the quick checks only when `true`."
@@ -66,13 +71,13 @@ runs:
         SKIP_LABELS: ${{ inputs.skip-labels }}
         MAX: ${{ inputs.max }}
         NUMBER: ${{ inputs.number }}
-        HEAD_SHA: ${{ inputs.head-sha }}
+        HEADS: ${{ inputs.heads }}
         BASE_SHA: ${{ inputs.base-sha }}
       run: |
         set -euo pipefail
         engine="$GITHUB_ACTION_PATH/against_main.py"
         case "$MODE" in
           list) python3 "$engine" list --repo "$REPO" --skip-labels "$SKIP_LABELS" --max "$MAX" | tee -a "$GITHUB_STEP_SUMMARY" ;;
-          prepare) python3 "$engine" prepare --number "$NUMBER" --head-sha "$HEAD_SHA" --base-sha "$BASE_SHA" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+          prepare) python3 "$engine" prepare --number "$NUMBER" --heads "$HEADS" --base-sha "$BASE_SHA" | tee -a "$GITHUB_STEP_SUMMARY" ;;
           *) echo "::error::mode must be list or prepare, not '$MODE'"; exit 1 ;;
         esac

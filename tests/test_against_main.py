@@ -70,7 +70,7 @@ class Harness:
                               "GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(summary),
                               "PATH": "%s%s%s" % (self.fake / "bin", os.pathsep, os.environ["PATH"]),
                               "GH_TOKEN": "", "REPO": "octo/demo", "SKIP_LABELS": "parked no-auto-sync", "MAX": "15",
-                              "NUMBER": "", "HEAD_SHA": "", "BASE_SHA": ""}, **inputs))
+                              "NUMBER": "", "HEADS": "", "BASE_SHA": ""}, **inputs))
         result = subprocess.run(["bash", "-c", step_script()], cwd=str(cwd), capture_output=True, text=True, env=env)
         outputs = dict(line.split("=", 1) for line in out.read_text().splitlines())
         return result, outputs, summary.read_text()
@@ -81,14 +81,15 @@ class List(Harness, unittest.TestCase):
         (self.fake / "state.json").write_text(json.dumps(dict(pulls=pulls, more=more)))
         result, outputs, summary = self.action(self.fake, MODE="list", **inputs)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        return json.loads(outputs["matrix"]), outputs["count"], summary
+        numbers, heads = json.loads(outputs["numbers"]), json.loads(outputs["heads"])
+        self.assertEqual(list(heads), [str(number) for number in numbers])
+        return [{"number": number, "head_sha": heads[str(number)]} for number in numbers], outputs["count"], summary
 
     def test_drafts_forks_other_bases_and_skip_labels_are_left_out_and_each_says_why(self):
         matrix, count, summary = self.listed([
             pull(1), pull(2, draft=True), pull(3, fork=True), pull(4, base="release"),
             pull(5, labels=["parked"]), pull(6, labels=["bug", "no-auto-sync"]), pull(7, labels=["bug"])])
-        self.assertEqual(matrix, [{"number": 1, "head_sha": "%040x" % 1, "head_ref": "feature-1"},
-                                  {"number": 7, "head_sha": "%040x" % 7, "head_ref": "feature-7"}])
+        self.assertEqual(matrix, [{"number": 1, "head_sha": "%040x" % 1}, {"number": 7, "head_sha": "%040x" % 7}])
         self.assertEqual(count, "2")
         self.assertEqual(summary.splitlines()[1:], [
             "#1 listed: feature-1 at 0000000", "#2 skipped: a draft", "#3 skipped: from a fork",
@@ -132,7 +133,7 @@ class List(Harness, unittest.TestCase):
         result, outputs, _ = self.action(self.fake, MODE="list")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("could not read octo/demo's open pull requests", result.stdout)
-        self.assertNotIn("matrix", outputs)
+        self.assertNotIn("numbers", outputs)
 
     def test_an_unknown_mode_fails(self):
         result, _, _ = self.action(self.fake, MODE="sync")
@@ -142,7 +143,7 @@ class List(Harness, unittest.TestCase):
     def test_each_output_is_the_steps_output_under_its_own_name(self):
         declared = ACTION.read_text().partition("\noutputs:\n")[2].partition("\nruns:\n")[0]
         names = re.findall(r"^  ([a-z-]+):$", declared, re.M)
-        self.assertEqual(names, ["matrix", "count", "merged", "skipped", "pr-head", "main", "merge-sha"])
+        self.assertEqual(names, ["numbers", "heads", "count", "merged", "skipped", "pr-head", "main", "merge-sha"])
         self.assertEqual(re.findall(r"^    value: \$\{\{ steps\.run\.outputs\.(\S+) \}\}$", declared, re.M), names)
 
 
@@ -186,7 +187,8 @@ class Prepare(Harness, unittest.TestCase):
         return subprocess.run(["git", "-C", self.origin, "show-ref"], capture_output=True, text=True).stdout
 
     def prepare(self, workspace, head, main, **inputs):
-        return self.action(workspace, MODE="prepare", NUMBER="7", HEAD_SHA=head, BASE_SHA=main, **inputs)
+        return self.action(workspace, MODE="prepare", NUMBER="7", HEADS=json.dumps({"3": "0" * 40, "7": head}),
+                           BASE_SHA=main, **inputs)
 
     def test_a_clean_merge_has_the_pull_request_head_first_and_main_second(self):
         head = self.pr_head({"a.txt": "two\n"})
@@ -234,6 +236,18 @@ class Prepare(Harness, unittest.TestCase):
         result, outputs, _ = self.prepare(workspace, head, main)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(outputs, {"merged": "false", "skipped": "up-to-date", "pr-head": head, "main": main})
+
+    def test_heads_that_name_no_head_for_the_number_fail_the_step_before_any_fetch(self):
+        head = self.pr_head({"a.txt": "two\n"})
+        main, workspace = self.new_main({"b.txt": "two\n"})
+        fetches = self.spy_on_git()
+        for heads in (json.dumps({"3": head}), "", "not json"):
+            result, outputs, _ = self.action(workspace, MODE="prepare", NUMBER="7", HEADS=heads, BASE_SHA=main)
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn("name no head for pull request #7", result.stdout)
+            self.assertNotIn("merged", outputs)
+        self.assertFalse(fetches.exists())
+        self.assertEqual(self.sha("HEAD", workspace), main)
 
     def test_a_base_the_checkout_lacks_fails_the_step(self):
         head = self.pr_head({"a.txt": "two\n"})
