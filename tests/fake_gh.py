@@ -40,6 +40,7 @@ import base64
 import json
 import os
 import sys
+from urllib.parse import unquote
 
 root = os.environ["FAKE_GH_ROOT"]
 argv = sys.argv[1:]
@@ -151,7 +152,7 @@ if argv[:1] == ["api"]:
         sys.exit(1)
     if "/contents/" in endpoint:
         path, _, query = endpoint.split("/contents/", 1)[1].partition("?")
-        at_ref = os.path.join(root, repo, ".at", query[len("ref="):]) if query.startswith("ref=") else ""
+        at_ref = os.path.join(root, repo, ".at", unquote(query[len("ref="):])) if query.startswith("ref=") else ""
         target = os.path.join(at_ref if os.path.isdir(at_ref) else os.path.join(root, repo), path)
         if os.path.isdir(target):
             print(json.dumps([{"name": name, "path": path + "/" + name, "type": "file"}

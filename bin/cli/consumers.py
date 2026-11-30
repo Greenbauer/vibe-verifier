@@ -5,6 +5,7 @@ import os
 import re
 import shlex
 import subprocess
+from urllib.parse import quote
 
 from _pin_bump import CannotRead, gh_json
 from cli.runner import ROOT, available, fail
@@ -49,8 +50,9 @@ def gh_file(repo, path, ref=None):
 
 
 def at(ref):
-    """The query that reads a contents endpoint at `ref`; nothing for the default branch."""
-    return "?ref=%s" % ref if ref else ""
+    """The query that reads a contents endpoint at `ref`; nothing for the default branch. Encoded: a branch name
+    may hold `#`, `&` or `+`, which would otherwise cut the ref short or change it."""
+    return "?ref=%s" % quote(ref, safe="") if ref else ""
 
 
 def workflow_texts(repo, ref=None):

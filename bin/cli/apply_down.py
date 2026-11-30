@@ -56,7 +56,7 @@ def read_stub(repo, wrapper, ref=None):
     """(the stub or None, its (state, pin), the workflows): the workflows only where a bump may read them. All of it
     at `ref` when given (--read-at), which is said, else on the default branch."""
     if ref:
-        print("%-32s read at %s, not its default branch" % (repo, ref[:10]))
+        print("%-32s read at %s, not its default branch" % (repo, ref[:10] if _pin_bump.is_sha(ref) else ref))
     stub = gh_file(repo, STUB_PATH, ref)
     state, sha = stub_status(stub)
     return stub, (state, sha), workflow_texts(repo, ref) if state == "ok" or wrapper else {}
