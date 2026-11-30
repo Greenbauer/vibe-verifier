@@ -203,6 +203,7 @@ class Prepare(Harness, unittest.TestCase):
         self.assertEqual(log, "against-main <against-main@invalid>|against-main <against-main@invalid>")
         self.assertEqual(summary, "#7 merged: %s into its head %s as %s\n" % (main[:7], head[:7], merge[:7]))
         self.assertEqual(self.origin_refs(), refs)  # nothing pushed
+        self.assertFalse((self.fake / "calls").exists())  # gh never called: no comment, label, status or check
 
     def test_a_conflict_is_a_skip_and_leaves_the_tree_clean(self):
         head = self.pr_head({"a.txt": "pull request\n"})

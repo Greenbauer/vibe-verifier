@@ -132,6 +132,7 @@ jobs:
 - **The concurrency group cancels an older run** when main moves again: only the newest main matters.
 - **Permissions:** `contents: read` for the checkout and the fetch, `pull-requests: read` for the list.
   Nothing more: the action writes nothing.
-- **Self-hosted runners** work too: the step needs bash, git and python3 (3.10 or later).
+- **Self-hosted runners** work too: the step needs bash, git (2.31 or later, for the token it hands the fetch
+  through the environment) and python3 (3.10 or later).
 
 The engine is [`against_main.py`](against_main.py); its tests are `tests/test_against_main.py`.
