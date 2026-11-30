@@ -122,13 +122,17 @@ jobs:
         run: |
           # CONSUMER: the repository's own quick checks, on the merged tree: type check, unit tests,
           # the file-size gate, migration versions. Nothing slow (no preview, no browser suite).
-          npm ci
+          npm ci --ignore-scripts
           npm run typecheck
           npm test
 ```
 
 - **`fetch-depth: 0`** so the checkout has main's history for the merge. `persist-credentials: false`
   keeps the token out of the workspace's git config; `prepare` then sends `token` with its one fetch.
+- **The check job runs pull request code with the default branch's trust.** It is a `push` workflow, so
+  a pull request's install scripts and tests run where main's caches and push-time secrets are within
+  reach. Save no cache from it (no `actions/cache` save, no `setup-node` `cache:`; restore-only at most),
+  give it no secret and no protected environment, and keep install scripts off (`npm ci --ignore-scripts`).
 - **The concurrency group cancels an older run** when main moves again: only the newest main matters.
 - **Permissions:** `contents: read` for the checkout and the fetch, `pull-requests: read` for the list.
   Nothing more: the action writes nothing.
