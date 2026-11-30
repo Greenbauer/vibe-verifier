@@ -77,7 +77,7 @@ class ReadAt(PinBumpHarness):
 
     def test_a_ref_is_encoded_into_the_request(self):
         # A branch name may hold characters a query string gives a meaning to: unencoded, `fix#1` would ask for `fix`.
-        ref = "fix/a#1&b+c"
+        ref = "fix#1/a&b+c"
         base = Path(self.fixtures) / "acme/app/.at" / ref / ".github" / "workflows"
         base.mkdir(parents=True)
         (base / "vibe-verifier.yml").write_text(stub_pinned_to(self.new))
@@ -85,7 +85,7 @@ class ReadAt(PinBumpHarness):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("nothing to bump", result.stdout)  # the pin at that ref, not the default branch's older one
         self.assertIn("read at %s, not its default branch" % ref, result.stdout)  # a branch name is not cut short
-        self.assertIn("repos/acme/app/contents/.github/workflows/vibe-verifier.yml?ref=fix%2Fa%231%26b%2Bc",
+        self.assertIn("repos/acme/app/contents/.github/workflows/vibe-verifier.yml?ref=fix%231%2Fa%26b%2Bc",
                       [c["endpoint"] for c in self.calls("GET")])
 
     def test_the_name_matches_whatever_its_letter_case(self):
