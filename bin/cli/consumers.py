@@ -37,9 +37,9 @@ RULESET = "ruleset"  # a repository an organization ruleset subscribes through t
 SETTLED = ("current", "ok", SOURCE, WRAPPER, RULESET)
 
 
-def gh_file(repo, path):
-    """The decoded file at `path` on the repository's default branch, or None when absent."""
-    result = subprocess.run(["gh", "api", "repos/%s/contents/%s" % (repo, path), "--jq", ".content"],
+def gh_file(repo, path, ref=None):
+    """The decoded file at `path` on the repository's default branch (at `ref` when given), or None when absent."""
+    result = subprocess.run(["gh", "api", "repos/%s/contents/%s%s" % (repo, path, at(ref)), "--jq", ".content"],
                             capture_output=True, text=True)
     if result.returncode == 0:
         return base64.b64decode(result.stdout).decode("utf-8", errors="replace")
@@ -48,15 +48,20 @@ def gh_file(repo, path):
     raise CannotRead((result.stderr.strip() or "gh api failed").splitlines()[-1])
 
 
-def workflow_texts(repo):
+def at(ref):
+    """The query that reads a contents endpoint at `ref`; nothing for the default branch."""
+    return "?ref=%s" % ref if ref else ""
+
+
+def workflow_texts(repo, ref=None):
     """{path: text} for every workflow file under .github/workflows/, the stub included."""
     try:
-        entries = gh_json("repos/%s/contents/%s" % (repo, WORKFLOWS_DIR))
+        entries = gh_json("repos/%s/contents/%s%s" % (repo, WORKFLOWS_DIR, at(ref)))
     except CannotRead as error:
         if "HTTP 404" in str(error):
             return {}
         raise
-    return {entry["path"]: gh_file(repo, entry["path"]) or "" for entry in entries
+    return {entry["path"]: gh_file(repo, entry["path"], ref) or "" for entry in entries
             if entry.get("type") == "file" and entry.get("path", "").endswith((".yml", ".yaml"))}
 
 
