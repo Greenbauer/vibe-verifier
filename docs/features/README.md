@@ -33,6 +33,7 @@ One file per feature of this catalog: its gates, its harnesses, its command-line
 | [Browser acceptance verification (QAE)](qae-harness.md) | `acceptance-verdict`, `qae-artifacts`, `criteria`, `features`, `qae-inputs`, `qa-review`, `qa-limit`, `tool` |
 | [Revision-bound AI review](review-harness.md) | `review-receipt` |
 | [Pull request sync](pull-sync.md) | none: `actions/pull-sync` is an action a workflow runs |
+| [Against main](against-main.md) | none: `actions/against-main` is an action a workflow runs |
 | [Preview address](preview.md) | none: `actions/preview` is an action a workflow runs |
 | [Browser seats](browser-seats.md) | none: `actions/browser-seats` is an action a workflow runs |
 | [Suite scope](suite-scope.md) | none: `actions/suite-scope` is an action a workflow runs |

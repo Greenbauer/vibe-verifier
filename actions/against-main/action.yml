@@ -1,0 +1,78 @@
+name: Vibe Verifier against main
+description: Report mode. After the default branch moves, list the open pull requests to test, or check out one pull request's head merged with the new default branch, so a repository's quick checks find what main broke without updating any pull request.
+inputs:
+  mode:
+    description: >-
+      `list` writes the matrix of open pull requests to test; `prepare`, in a checkout of the repository,
+      checks out one pull request's head merged with `base-sha`.
+    required: true
+  token:
+    description: >-
+      A token that can read the repository's pull requests and contents. Nothing here writes to GitHub.
+      `prepare` sends it with its fetch, unless the checkout kept credentials of its own.
+    default: ${{ github.token }}
+  repository:
+    description: To list, the repository, owner/name.
+    default: ${{ github.repository }}
+  skip-labels:
+    description: To list, pull requests with any of these labels are left out. Separated by spaces, compared without case.
+    default: parked no-auto-sync
+  max:
+    description: To list, at most this many pull requests, oldest first.
+    default: "15"
+  number:
+    description: To prepare, the pull request's number (`matrix.number`).
+    default: ""
+  head-sha:
+    description: To prepare, the head the list read (`matrix.head_sha`). A pull request whose head moved since is skipped.
+    default: ""
+  base-sha:
+    description: To prepare, the default branch's new head, merged into the pull request's head.
+    default: ${{ github.sha }}
+outputs:
+  matrix:
+    description: >-
+      `list`: a JSON array of {number, head_sha, head_ref}, read with fromJSON into
+      `strategy.matrix.include`.
+    value: ${{ steps.run.outputs.matrix }}
+  count:
+    description: "`list`: how many pull requests the matrix holds. Skip the matrix job when it is 0."
+    value: ${{ steps.run.outputs.count }}
+  merged:
+    description: "`prepare`: `true` when the workspace is the merge, else `false`. Run the quick checks only when `true`."
+    value: ${{ steps.run.outputs.merged }}
+  skipped:
+    description: "`prepare`: why there is no merge (`moved`, `up-to-date` or `conflict`), else empty."
+    value: ${{ steps.run.outputs.skipped }}
+  pr-head:
+    description: "`prepare`: the pull request's head, the merge's first parent."
+    value: ${{ steps.run.outputs.pr-head }}
+  main:
+    description: "`prepare`: the default branch's head, the merge's second parent."
+    value: ${{ steps.run.outputs.main }}
+  merge-sha:
+    description: "`prepare`: the merge commit checked out, when merged. It exists only on this runner."
+    value: ${{ steps.run.outputs.merge-sha }}
+runs:
+  using: composite
+  steps:
+    - name: List or prepare
+      id: run
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        MODE: ${{ inputs.mode }}
+        REPO: ${{ inputs.repository }}
+        SKIP_LABELS: ${{ inputs.skip-labels }}
+        MAX: ${{ inputs.max }}
+        NUMBER: ${{ inputs.number }}
+        HEAD_SHA: ${{ inputs.head-sha }}
+        BASE_SHA: ${{ inputs.base-sha }}
+      run: |
+        set -euo pipefail
+        engine="$GITHUB_ACTION_PATH/against_main.py"
+        case "$MODE" in
+          list) python3 "$engine" list --repo "$REPO" --skip-labels "$SKIP_LABELS" --max "$MAX" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+          prepare) python3 "$engine" prepare --number "$NUMBER" --head-sha "$HEAD_SHA" --base-sha "$BASE_SHA" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+          *) echo "::error::mode must be list or prepare, not '$MODE'"; exit 1 ;;
+        esac
