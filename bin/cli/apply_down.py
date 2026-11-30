@@ -34,7 +34,7 @@ def bump_plan(args, target, wrapper=None):
 def repo_plan(args, target, wrapper, head, repo):
     """(planned bumps, skipped reasons) for one repository of bump_plan."""
     try:
-        stub, (state, sha), texts = read_stub(repo, wrapper, args._read_at.get(repo))
+        stub, (state, sha), texts = read_stub(repo, wrapper, args._read_at.get(repo.lower()))
     except CannotRead as error:
         return [], [(repo, "could not read: %s" % error)]
     is_wrapper = wrapper is not None and repo == wrapper.repo
@@ -54,15 +54,18 @@ def repo_plan(args, target, wrapper, head, repo):
 
 def read_stub(repo, wrapper, ref=None):
     """(the stub or None, its (state, pin), the workflows): the workflows only where a bump may read them. All of it
-    at `ref` when given (--read-at), else on the default branch."""
+    at `ref` when given (--read-at), which is said, else on the default branch."""
+    if ref:
+        print("%-32s read at %s, not its default branch" % (repo, ref[:10]))
     stub = gh_file(repo, STUB_PATH, ref)
     state, sha = stub_status(stub)
     return stub, (state, sha), workflow_texts(repo, ref) if state == "ok" or wrapper else {}
 
 
 def read_at(args):
-    """({repository: ref} from --read-at, None) or (None, why it is refused). A plan read at a pull request's commit
-    says what the bump will do once that pull request merges; a bump is always written from the default branch."""
+    """({repository in lower case: ref} from --read-at, None) or (None, why it is refused). A plan read at a pull
+    request's commit says what the bump will do once that pull request merges; a bump is always written from the
+    default branch. A repository the run does not read is not read at the ref either."""
     if not args.read_at:
         return {}, None
     repo, _, ref = args.read_at.partition("=")
@@ -70,8 +73,7 @@ def read_at(args):
         return None, "--read-at takes OWNER/NAME=REF, not %s" % args.read_at
     if args.act or args.confirm:
         return None, "--read-at only plans: a bump is written from the default branch, so drop --act and --confirm"
-    print("%-32s read at %s, not its default branch" % (repo, ref[:10]))
-    return {repo: ref}, None
+    return {repo.lower(): ref}, None
 
 
 def stub_skipped(args, repo, stub, state, pinned, calls):

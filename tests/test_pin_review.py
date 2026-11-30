@@ -38,6 +38,21 @@ class PinReview(PinBumpHarness):
         self.assertEqual(current.returncode, 0, current.stdout + current.stderr)
         self.assertEqual(len(self.calls("PR")), 1)
 
+    def test_a_review_copy_copied_again_at_the_commit_read_is_not_held(self):
+        # A pull request that copies the review workflow again is judged by its own copy (--read-at), not by the
+        # default branch's, so its dry run is not held for the hold it clears.
+        self.template_needs("b" * 40)
+        (Path(self.fixtures) / "acme/app/.github/workflows/review.yml").write_text(self.review_copy("a" * 40))
+        self.assertEqual(self.bump().returncode, 1)
+        at = Path(self.fixtures) / "acme/app/.at/c0ffee/.github/workflows"
+        at.mkdir(parents=True)
+        (at / "vibe-verifier.yml").write_text(stub_pinned_to(self.head()))
+        (at / "review.yml").write_text(self.review_copy("b" * 40))
+        result = self.bump("--read-at", "acme/app=c0ffee")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("held", result.stdout)
+        self.assertIn("review.yml", result.stdout)  # its stale model pin is still planned
+
     def test_a_workflow_that_does_not_read_the_review_model_is_not_held_for_its_action_pin(self):
         # Only a copy that takes its model from actions/review-model needs the template's action.
         self.template_needs("b" * 40)

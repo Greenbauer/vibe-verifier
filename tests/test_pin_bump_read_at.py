@@ -18,11 +18,13 @@ ACTION = (ROOT / "actions" / "pin-bump" / "action.yml").read_text()
 
 
 class ReadAt(PinBumpHarness):
-    def at_ref(self, repo, stub):
-        """Serve `stub` as the repository's gate workflow when it is read at REF."""
+    def at_ref(self, repo, stub, **workflows):
+        """Serve `stub` as the repository's gate workflow, and any other workflow given, when it is read at REF."""
         base = Path(self.fixtures) / repo / ".at" / REF / ".github" / "workflows"
         base.mkdir(parents=True)
         (base / "vibe-verifier.yml").write_text(stub)
+        for name, text in workflows.items():
+            (base / ("%s.yml" % name)).write_text(text)
 
     def read_at_ref(self, repo):
         return [c["endpoint"] for c in self.calls("GET") if c["endpoint"].startswith("repos/%s/contents/" % repo)
@@ -37,7 +39,7 @@ class ReadAt(PinBumpHarness):
         result = self.bump("--read-at", "acme/app=%s" % REF)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertNotIn("held", result.stdout)
-        self.assertIn("acme/app                         read at %s, not its default branch" % REF[:10], result.stdout)
+        self.assertEqual(result.stdout.splitlines()[0], "acme/app                         read at %s, not its default branch" % REF[:10])
         self.assertIn("nothing to bump", result.stdout)
         self.assertEqual(self.writes(), [])
 
@@ -50,6 +52,47 @@ class ReadAt(PinBumpHarness):
         self.assertIn("%s -> %s" % (newer[:10], self.head()[:10]), result.stdout)  # not from the default branch's older pin
         self.assertNotIn(self.old[:10], result.stdout)
         self.assertTrue(self.read_at_ref("acme/app"))
+
+    def test_the_gate_workflow_is_judged_as_it_is_at_that_commit(self):
+        drifted = stub_pinned_to(self.old) + "# a line the template does not have\n"
+        self.consumer("acme/app", drifted)
+        self.at_ref("acme/app", stub_pinned_to(self.old))
+        result = self.bump("--read-at", "acme/app=%s" % REF)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("stub drift", result.stdout)  # drifted on the default branch, in step at the commit
+        self.assertIn("%s -> %s" % (self.old[:10], self.new[:10]), result.stdout)
+        self.consumer("acme/site", stub_pinned_to(self.old))
+        self.at_ref("acme/site", drifted)
+        result = self.bump("--repo", "acme/site", "--read-at", "acme/site=%s" % REF)
+        self.assertRegex(result.stdout, r"acme/site +skipped: stub drift")  # and the reverse
+
+    def test_a_workflow_that_exists_only_at_that_commit_is_planned(self):
+        self.consumer("acme/app", stub_pinned_to(self.new))  # nothing to bump on the default branch
+        harness = "jobs:\n  explore:\n    steps:\n      - uses: Greenbauer/vibe-verifier/actions/criteria@%s # main x\n" % self.old
+        self.at_ref("acme/app", stub_pinned_to(self.new), explore=harness)
+        result = self.bump("--read-at", "acme/app=%s" % REF)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertRegex(result.stdout, r"acme/app +\.github/workflows/explore\.yml +%s -> %s" % (self.old[:10], self.new[:10]))
+        self.assertIn("repos/acme/app/contents/.github/workflows?ref=%s" % REF, self.read_at_ref("acme/app"))
+
+    def test_the_name_matches_whatever_its_letter_case(self):
+        self.at_ref("acme/app", stub_pinned_to(self.new))
+        result = self.bump("--read-at", "Acme/App=%s" % REF)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("acme/app                         read at %s" % REF[:10], result.stdout)
+        self.assertIn("nothing to bump", result.stdout)
+        self.consumer("Acme/Site", stub_pinned_to(self.old))  # and a repository listed in another case
+        self.at_ref("Acme/Site", stub_pinned_to(self.new))
+        result = self.bump("--repo", "Acme/Site", "--read-at", "acme/site=%s" % REF)
+        self.assertIn("Acme/Site                        read at %s" % REF[:10], result.stdout)
+        self.assertRegex(result.stdout, r"Acme/Site +skipped: already pinned to %s" % self.new[:10])
+
+    def test_a_repository_the_run_does_not_read_is_not_said_to_be_read(self):
+        result = self.bump("--read-at", "acme/ci=%s" % REF)  # a caller that only bumps others
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("read at", result.stdout)
+        self.assertEqual([c["endpoint"] for c in self.calls("GET") if "?ref=" in c["endpoint"]], [])
+        self.assertIn("%s -> %s" % (self.old[:10], self.new[:10]), result.stdout)  # acme/app, from its default branch
 
     def test_only_the_named_repository_is_read_at_the_commit(self):
         self.consumer("acme/site", stub_pinned_to(self.old))
@@ -75,7 +118,9 @@ class ReadAt(PinBumpHarness):
             self.assertIn("--read-at takes OWNER/NAME=REF, not %s" % value, result.stderr)
 
     def test_without_it_every_read_is_of_the_default_branch(self):
-        self.bump()
+        result = self.bump()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(self.calls("GET"))
         self.assertEqual([c["endpoint"] for c in self.calls("GET") if "?ref=" in c["endpoint"]], [])
 
 
