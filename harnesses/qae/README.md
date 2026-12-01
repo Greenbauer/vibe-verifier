@@ -570,6 +570,24 @@ The Codex lane has no such cap: the pinned Codex CLI's `exec` takes no turn limi
 `timeout-minutes` bounds it. A consumer's copy made before the cap was sized still passes
 `--max-turns 80`, and keeps that cap until it copies the template's explorer line.
 
+## A browser call that never returns
+
+The explore job sets `MCP_TOOL_TIMEOUT: "120000"` in its `env`, and Claude Code ends any one browser
+call that runs longer than those two minutes, handing the explorer an error. The explorer then walks
+on, or FAILs the criterion it was on, and still writes its verdict before the job's `timeout-minutes`.
+Unset, the Claude Code the pinned `claude-code-action` runs waits on a call with no limit of its own, and playwright-mcp gives `browser_evaluate`
+none: a script whose promise never settles holds the explorer until the job is cancelled. On a consumer
+(2026-12-01) one explorer of three made 43 browser calls in its first 7 minutes, then waited 42 minutes
+on one, and the job's time limit cancelled it with no verdict for its three criteria. The others, with
+four and three walks, finished in 15 and 9 minutes, so more turns or more minutes would not have
+helped: only a limit on the call does. Two minutes is twice playwright-mcp's own 60-second navigation
+limit; the longest wait an explorer chose there was 12 seconds.
+
+`claude-code-action` reads the variable from the job's env (its `action.yml` passes `env.MCP_TOOL_TIMEOUT`
+to Claude Code), so it sits on the job, not on the explorer step. A consumer copy made before it has no
+limit until it copies those two lines. The Codex template carries the same lines, so the two templates
+still differ only in the explorer step; Codex does not read the variable, and its calls are not changed by it.
+
 ## Splitting a large pull request across explorers
 
 Opt-in. One explorer is sized for six walks: the [turn cap](#the-turn-cap) is 40 plus 30 a walk and

@@ -124,6 +124,15 @@ jobs:
         shard: ${{ fromJSON(needs.criteria.outputs.shards) }}
     runs-on: [self-hosted, qae-codex]   # CONSUMER: a runner that holds the Codex login (harnesses/qae/README.md)
     timeout-minutes: 30
+    # On the Claude lane, Claude Code ends any one browser call after two minutes and hands the
+    # explorer an error, which it walks on from or FAILs the criterion on. Unset, a call waits with no
+    # limit: playwright-mcp gives an evaluate none, and a consumer's explorer made 43 calls in 7 minutes,
+    # then waited 42 on one until the job's time limit cancelled it with no verdict (2026-12-01).
+    # claude-code-action reads it from the job's env. The Codex CLI does not read it, so on the Codex
+    # lane it sets no limit; it is in both templates so they differ only in the explorer step
+    # (harnesses/qae/README.md, "A browser call that never returns").
+    env:
+      MCP_TOOL_TIMEOUT: "120000"
     permissions:
       contents: read
       pull-requests: read   # reads the body and changed files; the verify job posts the one comment
