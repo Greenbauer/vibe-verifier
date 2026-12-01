@@ -10,7 +10,8 @@ from _acceptance import REFERENCE_KEY, body_criteria as read_criteria, declares_
 from _qae_rules import MAX_STATES
 from cli.criteria import manifest_environmental, manifest_widths
 from cli.features import selection_options
-from cli.qae_shards import explorer_isolation, explorer_share, explorer_tag, explorer_turns, rewalk_walks
+from cli.qae_shards import (TURNS_PER_WALK, explorer_isolation, explorer_share, explorer_tag, explorer_turns, rewalk_walks,
+                            turns_per_walk_problem)
 from cli.runner import fail, read_text
 
 
@@ -20,6 +21,8 @@ def qae_inputs_command(args):
     sentence that names its share of the criteria."""
     if not 1 <= args.shard <= args.shards:
         return fail("--shard %d is not one of --shards %d" % (args.shard, args.shards))
+    if turns_per_walk_problem(args.turns_per_walk):
+        return fail(turns_per_walk_problem(args.turns_per_walk))
     widths = manifest_widths(args)
     environmental = manifest_environmental(args)
     items, turns = None, None
@@ -73,7 +76,7 @@ def explorer_inputs(args):
         # The criteria job counted more criteria than this job reads: the body was edited between them.
         return None, None, fail("explorer %d of %d has no criterion to walk: the pull request's criteria changed after "
                                 "the criteria job counted them, so run the workflow again" % (args.shard, args.shards))
-    turns = explorer_turns(items, features, states)
+    turns = explorer_turns(items, features, states, args.turns_per_walk)
     write_share(args, turns, share, items)
     return items, turns, None
 
@@ -161,6 +164,9 @@ def add_arguments(parser):
                         help="where the qae-artifacts line's --allow-console and --allow-request patterns go, one "
                         "`console: <regex>` or `request: <regex>` line each (default: qae-inputs/environmental)")
     parser.add_argument("--turns", metavar="FILE", help="write the explorer's turn cap here, sized to its walks")
+    parser.add_argument("--turns-per-walk", metavar="T", type=int, default=TURNS_PER_WALK, help="with --turns, the turns "
+                        "one walk is given: the cap is 40 plus T a walk, from 80 to 240 (default: %d; give the same T "
+                        "as `criteria --turns-per-walk`, which sized the explorers)" % TURNS_PER_WALK)
     parser.add_argument("--criteria", default="qae-inputs/pr-body.md", metavar="FILE",
                         help="with --turns, the PR body whose criteria are walked (default: qae-inputs/pr-body.md)")
     parser.add_argument("--ticket", default="qae-inputs/ticket.md", metavar="FILE",

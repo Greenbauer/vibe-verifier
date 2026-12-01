@@ -36,6 +36,12 @@ inputs:
       in qae-inputs/features, so the features step runs before this one in every explore job. Equal-sized
       criteria and each final share keep document order and original criterion numbers.
     default: "1"
+  turns-per-walk:
+    description: >-
+      The turns one walk is given (the `max-turns` output is 40 plus this many a walk): the criteria job's
+      `turns-per-walk` output (`needs.criteria.outputs.turns-per-walk`), so the cap is sized as the explorers
+      were. Empty is the default, 30.
+    default: "30"
 outputs:
   references:
     description: >-
@@ -51,7 +57,7 @@ outputs:
       qae-inputs/ticket.md as one role it names (the widths of qae-inputs/widths add none: the harness
       captures them), or up to three states of
       one feature in qae-inputs/features/ (the acceptance-verdict line's --max-states, default 3, is how many
-      states of each are walked); the cap is 40 plus 30 a walk, never below 80 nor above 240 (the numbers
+      states of each are walked); the cap is 40 plus `turns-per-walk` (30 by default) a walk, never below 80 nor above 240 (the numbers
       behind it: TURNS_BASE in bin/cli/qae_shards.py). The explore job writes those inputs before this step runs.
       One explorer of several is sized to its own share.
     value: ${{ steps.prepare.outputs.max-turns }}
@@ -88,6 +94,7 @@ runs:
         VV_EVIDENCE: ${{ inputs.evidence }}
         VV_SHARD: ${{ inputs.shard }}
         VV_SHARDS: ${{ inputs.shards }}
+        VV_TURNS_PER_WALK: ${{ inputs.turns-per-walk }}
         VV_RUN: ${{ github.run_id }}.${{ github.run_attempt }}
       run: |
         set -euo pipefail
@@ -103,7 +110,7 @@ runs:
         python3 "$GITHUB_ACTION_PATH/../../bin/vibe-verifier" qae-inputs --manifest "$manifest" --references "$VV_REFERENCES" \
           --evidence "$VV_EVIDENCE" --listing "$VV_REFERENCES.md" --digests "$digests" --widths-file qae-inputs/widths \
           --environmental-file qae-inputs/environmental \
-          --turns "$turns" --shard "$VV_SHARD" --shards "$VV_SHARDS" --share "$share" --share-ids "$ids" \
+          --turns "$turns" --turns-per-walk "${VV_TURNS_PER_WALK:-30}" --shard "$VV_SHARD" --shards "$VV_SHARDS" --share "$share" --share-ids "$ids" \
           --run "${VV_RUN:-}" --isolation qae-inputs/isolation.json
         echo "references=$(cat "$digests")" >> "$GITHUB_OUTPUT"
         echo "max-turns=$(cat "$turns")" >> "$GITHUB_OUTPUT"

@@ -11,13 +11,15 @@ from _acceptance import (annotations, baseline_problems, body_criteria as read_c
                          NO_CRITERIA, no_criteria_message, not_required, split_ticket, ticket_items)
 import qae_artifacts
 from _qae_rules import ENVIRONMENTAL
-from cli.qae_shards import shard_plan
+from cli.qae_shards import TURNS_PER_WALK, shard_plan, turns_per_walk_problem
 from cli.runner import GATES, fail, judged_entries, read_text
 
 
 def criteria_command(args):
     if args.max_shards is not None and args.max_shards < 1:
         return fail("--max-shards is a whole number of explorers, 1 or more: %d" % args.max_shards)
+    if turns_per_walk_problem(args.turns_per_walk):
+        return fail(turns_per_walk_problem(args.turns_per_walk))
     try:
         text = read_text(args.file)
         changed = [line for line in read_text(args.changed_files).splitlines() if line] if args.changed_files else None
@@ -65,7 +67,7 @@ def print_criteria(args, text, ticket_text):
             if values:
                 print("%s %s: %s" % (item, label, ", ".join(values)))
     if args.max_shards is not None:
-        print("\n".join(shard_plan(wanted, args.max_shards)))
+        print("\n".join(shard_plan(wanted, args.max_shards, args.turns_per_walk)))
     return 0
 
 
@@ -147,7 +149,11 @@ def add_arguments(parser):
     parser.add_argument("--ticket", metavar="FILE", help="the criteria of the ticket the pull request implements, "
                         "counted as TC1, TC2, ... in addition to its own (empty: no ticket)")
     parser.add_argument("--max-shards", metavar="N", type=int, default=None, help="also print `shards: [1,...]`, how "
-                        "many explorers the criteria are split across: enough for six walks each, at most N")
+                        "many explorers the criteria are split across: enough for six walks each (fewer with --turns-per-walk "
+                        "above 30), at most N")
+    parser.add_argument("--turns-per-walk", metavar="T", type=int, default=TURNS_PER_WALK, help="with --max-shards, the "
+                        "turns one walk is given (default: %d): an explorer is sized for as many walks as 40 turns plus "
+                        "T a walk reach before 240, six at the default; a site slow to walk raises it" % TURNS_PER_WALK)
     parser.add_argument("--manifest", metavar="FILE", help="the QAE manifest: run subscribed ticket-coverage before "
                         "any browser skip")
     parser.add_argument("--carry", metavar="FILE", help="what actions/criteria/carry_facts.py read about the pull "

@@ -43,6 +43,7 @@ jobs:
       count: ${{ steps.criteria.outputs.count }}
       ticket: ${{ steps.criteria.outputs.ticket }}
       shards: ${{ steps.criteria.outputs.shards }}
+      turns-per-walk: ${{ steps.criteria.outputs.turns-per-walk }}
       carry: ${{ steps.criteria.outputs.carry }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -103,6 +104,7 @@ jobs:
           ticket: qae-inputs/ticket.md
           manifest: qae-inputs/manifest
           max-shards: 1   # CONSUMER: the most explorers one pull request's criteria are split across
+          turns-per-walk: 30   # CONSUMER: the turns a walk is given; a site slow to walk raises it, for fewer walks an explorer (harnesses/qae/README.md, "The turn cap")
           roles: ""   # CONSUMER: the roles your site step gives a login, comma separated ("admin, read-only"): a criterion naming another fails here, before any walk
           token: ${{ secrets.GITHUB_TOKEN }}   # carries a passing walk's verdict across an update no browser can see
 
@@ -229,6 +231,7 @@ jobs:
         with:
           shard: ${{ matrix.shard || 1 }}
           shards: ${{ strategy.job-total }}
+          turns-per-walk: ${{ needs.criteria.outputs.turns-per-walk }}
       - name: Install the browser toolchain from the catalog's lockfile
         # playwright-mcp, the Playwright build it pins and that build's chromium, every tarball's
         # integrity fixed by tools/qae-browser/package-lock.json in the catalog. Nothing here is

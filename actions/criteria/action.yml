@@ -20,9 +20,17 @@ inputs:
     description: >-
       The most explorers a pull request's criteria may be split across, to run in parallel (the `shards`
       output). One walk is a criterion as one role it names (the declared widths add none: the harness
-      captures them), an explorer is sized for six, and 1 (the default) never splits. A criterion is never
+      captures them), an explorer is sized for six (fewer with `turns-per-walk` raised), and 1 (the default) never splits. A criterion is never
       split, nor are criteria that name each other by number ("the record from item 2", "after AC3"): one explorer walks such a chain whole, in order. More needs that many QAE runners at once; with fewer the explorers queue.
     default: "1"
+  turns-per-walk:
+    description: >-
+      The turns one walk is given, which sizes each explorer: as many walks as 40 turns plus this many a walk
+      reach before the 240-turn ceiling, six at the default 30. A site slow to walk (a 3D page drawn in
+      software on a runner with no GPU) raises it, so its criteria are split across more explorers, each with
+      more turns a walk. The `turns-per-walk` output passes it on to actions/qae-inputs, whose turn cap must be
+      sized the same way. From 1 to 200.
+    default: "30"
   roles:
     description: >-
       The roles the preview has a login for, comma separated, as the site step names them in qae-inputs/site.md
@@ -83,6 +91,11 @@ outputs:
       the job's own name, and a required check or a dashboard that names it (`Acceptance criteria: walk`,
       or `qae-explore` in a copy made before docs/check-names.md) still finds it.
     value: ${{ steps.read.outputs.shards }}
+  turns-per-walk:
+    description: >-
+      The `turns-per-walk` input, for the explore job to pass to actions/qae-inputs, so the turn cap is sized
+      as the explorers were.
+    value: ${{ steps.read.outputs.turns-per-walk }}
 runs:
   using: composite
   steps:
@@ -94,6 +107,7 @@ runs:
         VV_CHANGED: ${{ inputs.changed-files }}
         VV_TICKET: ${{ inputs.ticket }}
         VV_MAX_SHARDS: ${{ inputs.max-shards }}
+        VV_TURNS_PER_WALK: ${{ inputs.turns-per-walk }}
         VV_MANIFEST: ${{ inputs.manifest }}
         VV_ROLES: ${{ inputs.roles }}
         VV_ENTRIES: ${{ inputs.entries }}
@@ -107,7 +121,7 @@ runs:
         VV_RUN_ID: ${{ github.run_id }}
       run: |
         set -euo pipefail
-        args=(criteria "$VV_PATH" --max-shards "$VV_MAX_SHARDS")
+        args=(criteria "$VV_PATH" --max-shards "$VV_MAX_SHARDS" --turns-per-walk "${VV_TURNS_PER_WALK:-30}")
         carry=""
         if [ -n "${VV_CARRY:-}" ]; then
           # An empty file: the earlier job read no facts, so nothing is carried.
@@ -148,6 +162,7 @@ runs:
         shards=$(printf '%s\n' "$out" | sed -n 's/^shards: \[1\(\(,[0-9][0-9]*\)*\)\]$/[""\1]/p')
         if [ -z "$shards" ]; then shards='[""]'; fi
         echo "shards=$shards" >> "$GITHUB_OUTPUT"
+        echo "turns-per-walk=${VV_TURNS_PER_WALK:-30}" >> "$GITHUB_OUTPUT"
         # The carried walk's head, and the facts it was decided on for a later job (one JSON line).
         carried=$(printf '%s\n' "$out" | sed -n 's/^carried: \([0-9a-f]\{40\}\) .*/\1/p')
         echo "carried-from=$carried" >> "$GITHUB_OUTPUT"
