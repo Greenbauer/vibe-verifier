@@ -15,14 +15,18 @@ from _acceptance import annotations
 # 39 for three, 44 for one criterion at two widths with a form, and 60 for two criteria at two widths. 40 plus
 # 30 a walk was at least twice each of those, counting each width as a walk. 80 stays the floor and 240 bounds
 # it: at the slowest turn measured there (4.5 seconds) 240 turns end inside the explore job's 30 minutes.
+# TURNS_PER_WALK is the default: a consumer whose site is slow to walk raises it (`criteria --turns-per-walk`,
+# `qae-inputs --turns-per-walk`). One whose 3D pages render in software on a GPU-less runner took 121 to 188 turns
+# for five walks, and four of its fourteen five-walk explorers stopped at the 190 that 30 a walk gave them, with
+# no verdict.
 TURNS_BASE, TURNS_PER_WALK, TURNS_FLOOR, TURNS_CEILING = 40, 30, 80, 240
 STATES_PER_WALK = 3
-# The walks one explorer is sized for: what the turn cap reaches before its ceiling, six. A consumer's pull
-# request listed 13 broad criteria at two widths for one explorer, under the old prompt that walked them all: it
-# made one shallow pass, never signed in as two of the three roles it had logins for, stopped after 9 of its 30
-# minutes and FAILed 9 criteria as not completed. So the criteria of a pull request with more walks than this can
-# be split across explorers that run in parallel (`criteria --max-shards`), each sized for this many.
-SHARD_WALKS = (TURNS_CEILING - TURNS_BASE) // TURNS_PER_WALK
+# The walks one explorer is sized for (shard_walks): what the turn cap reaches before its ceiling, six at the default
+# 30 a walk. A consumer's pull request listed 13 broad criteria at two widths for one explorer, under the old prompt
+# that walked them all: it made one shallow pass, never signed in as two of the three roles it had logins for,
+# stopped after 9 of its 30 minutes and FAILed 9 criteria as not completed. So the criteria of a pull request with
+# more walks than this can be split across explorers that run in parallel (`criteria --max-shards`), each sized for
+# this many.
 SHARE = ("Your share of the criteria is %s: you are explorer %d of %d. Walk only those, and write a verdict line for "
          "each of them and for no other criterion; the other criteria are walked by other explorers in parallel, "
          "on the same site and its data.")
@@ -72,11 +76,25 @@ def rewalk_walks(features, states):
     return features * -(-states // STATES_PER_WALK)
 
 
-def explorer_turns(items, features, states):
+def turns_per_walk_problem(per_walk):
+    """Why `per_walk` cannot be the turns a walk is given, or None: a whole number from 1 up to what leaves room for
+    one walk under the ceiling."""
+    if not 1 <= per_walk <= TURNS_CEILING - TURNS_BASE:
+        return ("--turns-per-walk is a whole number of turns from 1 to %d, so one walk fits under the %d-turn cap: %d"
+                % (TURNS_CEILING - TURNS_BASE, TURNS_CEILING, per_walk))
+    return None
+
+
+def shard_walks(per_walk=TURNS_PER_WALK):
+    """The walks one explorer is sized for at `per_walk` turns a walk: as many as its cap reaches before the ceiling."""
+    return (TURNS_CEILING - TURNS_BASE) // per_walk
+
+
+def explorer_turns(items, features, states, per_walk=TURNS_PER_WALK):
     """(walks, turn cap) for the criteria `items` ((id, wording) pairs), plus `features` re-walks of at most
-    `states` states each."""
+    `states` states each, at `per_walk` turns a walk."""
     walks = sum(criterion_walks(wording) for _, wording in items) + rewalk_walks(features, states)
-    return walks, min(TURNS_CEILING, max(TURNS_FLOOR, TURNS_BASE + TURNS_PER_WALK * walks))
+    return walks, min(TURNS_CEILING, max(TURNS_FLOOR, TURNS_BASE + per_walk * walks))
 
 
 def named_criteria(item, wording):
@@ -134,25 +152,26 @@ def shard_shares(items, shards, rewalk=0):
     return shares
 
 
-def shard_plan(items, max_shards):
+def shard_plan(items, max_shards, per_walk=TURNS_PER_WALK):
     """What `criteria --max-shards` prints after the criteria. `shards: [1,2,3]` numbers the explorers, for the
-    explore job's matrix: enough for SHARD_WALKS walks each, never more than `max_shards` nor than the chains of
+    explore job's matrix: enough for shard_walks(per_walk) walks each, never more than `max_shards` nor than the chains of
     criteria (a criterion, or a chain of criteria that build on each other, is never split), and at least one.
     Then the walks it counted, each chain, and a warning when the explorer with the most walks has more than it is
     sized for, so an oversized pull request shows up front. The count is of the criteria alone: which features
     are re-walked is selected in the explore job, from a checkout this job does not have."""
     walks = sum(criterion_walks(wording) for _, wording in items)
     chains = criterion_chains(items)
-    shards = max(1, min(max_shards, len(chains), -(-walks // SHARD_WALKS)))
+    sized = shard_walks(per_walk)
+    shards = max(1, min(max_shards, len(chains), -(-walks // sized)))
     lines = ["shards: [%s]" % ",".join(str(number) for number in range(1, shards + 1)), "walks: %d" % walks]
     lines += ["chain: %s (%d walks, one explorer)" % (", ".join(item for item, _ in chain), chain_walks(chain))
               for chain in chains if len(chain) > 1]
     most = max([chain_walks(share) for share in shard_shares(items, shards)] or [0])
-    if most > SHARD_WALKS:
+    if most > sized:
         lines.append("::warning title=vibe-verifier criteria::%d walks (each criterion once per role) for %d "
                      "explorer%s sized for %d, and one of them walks %d: expect criteria left unfinished. List fewer "
                      "criteria on one pull request, chain fewer of them, or raise max-shards (harnesses/qae/README.md)."
-                     % (walks, shards, "" if shards == 1 else "s", shards * SHARD_WALKS, most))
+                     % (walks, shards, "" if shards == 1 else "s", shards * sized, most))
     return lines
 
 

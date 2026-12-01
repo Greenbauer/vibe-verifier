@@ -551,6 +551,17 @@ to the run and declares it as its `max-turns` output, which the explorer step pa
   ([above](#viewports-themes-and-what-a-criterion-does-not-say)), which the harness now does. No run
   of the new prompt has measured its turns yet. The slowest turn there took 4.5 seconds, so 240 turns
   still end inside the explore job's 30 minutes.
+- A site slow to walk sets `turns-per-walk` on the criteria job's `actions/criteria` step (default
+  30). The cap is then 40 plus that many a walk, with the same floor and ceiling, and each explorer
+  is [sized](#splitting-a-large-pull-request-across-explorers) for as many walks as the cap reaches
+  before 240: four at 50, three at 60. The criteria job's `turns-per-walk` output carries the number
+  to `actions/qae-inputs` in the explore job (`turns-per-walk: ${{ needs.criteria.outputs.turns-per-walk }}`
+  in the template), so the cap and the split never disagree. The case for it: a consumer whose 3D
+  pages render in software on a GPU-less GitHub runner took 121 to 188 turns for five walks (about
+  31 a walk on average, 38 at the slowest), and four of its fourteen five-walk explorers stopped at the 190
+  that 30 a walk gave them, with every criterion they had walked passing and no verdict written
+  (2026-11-30). A retry passed about half the time. More explorers are more runners at once; with
+  `max-shards` too low for the walks, the job warns as it does for any oversized split.
 - A run that reaches the cap still fails the job: the cap bounds a runaway, it does not pass one.
 - One explorer of [several](#splitting-a-large-pull-request-across-explorers) is sized to its own
   share of the criteria, plus the feature re-walk when it is the first.
@@ -562,7 +573,8 @@ The Codex lane has no such cap: the pinned Codex CLI's `exec` takes no turn limi
 ## Splitting a large pull request across explorers
 
 Opt-in. One explorer is sized for six walks: the [turn cap](#the-turn-cap) is 40 plus 30 a walk and
-stops growing at 240. A consumer's pull request listed 13 broad criteria at two widths, which the
+stops growing at 240. With `turns-per-walk` raised for a slow site it is sized for fewer: as many
+walks as 40 plus that many each reach before 240 (four at 50, three at 60). A consumer's pull request listed 13 broad criteria at two widths, which the
 old prompt walked at both. Its one explorer made one shallow pass (about four steps a criterion,
 against about six on small pull requests), never signed in as two of the three roles it had logins
 for, stopped after 9 of its 30 minutes and FAILed 9 criteria as not completed. A consumer with more
@@ -573,7 +585,7 @@ criterion of the pull request and of [its ticket](#the-tickets-criteria), once p
 `[as: ...]`; the widths on the manifest's qae-artifacts line add none. Feature re-walks are not
 counted: which features are re-walked is selected from a checkout, and this job has none. It plans
 one explorer for every six
-walks, rounded up, never more than `max-shards`, and never more than there are chains of criteria,
+walks (or as many as `turns-per-walk` sizes one for), rounded up, never more than `max-shards`, and never more than there are chains of criteria,
 because a criterion is never split and neither are [criteria that build on each
 other](#criteria-that-build-on-each-other). The job's log shows the count (`shards: [1,2,3]`), the
 walks, each chain (`chain: AC2, AC3, AC4 (3 walks, one explorer)`), and one warning when the
@@ -582,7 +594,8 @@ before any explorer starts. With the default `max-shards: 1` there is always one
 explorer, and those log lines are all this job adds.
 
 **How to turn it on.** In the criteria job, raise `max-shards` on the `actions/criteria` step to the
-number of QAE runners that can run at once. The template's explore job is already a matrix over the
+number of QAE runners that can run at once, and on a site slow to walk raise `turns-per-walk` on the
+same step ([the turn cap](#the-turn-cap)). The template's explore job is already a matrix over the
 criteria job's `shards` output, so a workflow copied from it needs nothing else. The walks need no
 manifest. The template still fetches `.vibe-verifier-qae` with `gh api` into `qae-inputs/manifest`
 (the base's copy, or the pull request's own where the base has none) and passes it as `manifest:`,

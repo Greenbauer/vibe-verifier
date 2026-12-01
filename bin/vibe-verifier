@@ -96,7 +96,9 @@ proves with a `ticket-proof: TCn -- ...` line is not walked: it is left out of t
 `TCn proven by a test, not walked` (acceptance-verdict judges the proof). With `--max-shards N` it then
 prints `shards: [1,2,...]`, the explorers the criteria are split across, for a harness to run in parallel:
 one walk is a criterion as one role it names, an explorer is sized for six, and there are
-never more than N explorers nor than chains of criteria. The manifest's `--widths` add no walks: the harness
+never more than N explorers nor than chains of criteria. `--turns-per-walk T` (default 30) sizes an explorer
+for as many walks as 40 turns plus T a walk reach before 240: a site slow to walk raises it, so each explorer
+gets fewer walks and more turns for each. The manifest's `--widths` add no walks: the harness
 captures each screenshot at the other widths itself, and the explorer walks at one. A criterion is never split, and criteria that build
 on each other are a chain one explorer walks whole: a criterion that names another of its list by number
 ("on the profile from item 2", "after AC3") is chained to it. A `walks: <n>` line says how many it counted,
@@ -110,7 +112,7 @@ the exact one), a criterion judged against main or production, which QAE never o
 whose `[as: ...]` names any other role. Run it on a PR body before pushing. Exit 2 when a file cannot be read.
 
 `qae-inputs [--manifest FILE] [--widths-file FILE] [--environmental-file FILE] [--references DIR] [--evidence DIR] [--listing FILE]
-[--digests FILE] [--turns FILE [--criteria FILE] [--ticket FILE] [--features DIR] [--shard K --shards N]
+[--digests FILE] [--turns FILE [--turns-per-walk T] [--criteria FILE] [--ticket FILE] [--features DIR] [--shard K --shards N]
 [--share FILE] [--share-ids FILE] [--run ID] [--isolation FILE]]` prepares what the QAE
 explorer and its gates read from the site step's supplies and the QAE manifest, before the explorer runs.
 Each design reference `<key>.png` the site step wrote to DIR (default qae-inputs/references) is copied
@@ -128,7 +130,8 @@ writes no file. With
 body (`--criteria`, default qae-inputs/pr-body.md) and of the ticket (`--ticket`, default
 qae-inputs/ticket.md; absent is none) once per role it names, plus each feature to re-walk
 (`--features`, default qae-inputs/features), which is one walk per three states the manifest's
-acceptance-verdict line lets the explorer walk of it (`--max-states`, default 3). With `--shard K --shards N`
+acceptance-verdict line lets the explorer walk of it (`--max-states`, default 3); the cap is 40 plus
+`--turns-per-walk` (default 30, the same T `criteria` sized the explorers by) a walk, from 80 to 240. With `--shard K --shards N`
 the explorer is one of N that share the criteria (`criteria --max-shards` decided N). Largest walks first, each
 criterion, or chain of criteria that build on each other, goes whole to the explorer with the fewest walks so far, the lowest-numbered on a tie, and the first
 explorer starts with the walks of the feature re-walk, which only it does, so it takes fewer criteria and
