@@ -66,6 +66,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "gates"))
+from _acceptance import declares_none, ticket_items
 from _plan_store import BOLD_LINE, PLAN_COMMENT, plan_requirements, stored_plans, wording
 from _ticket import (HEADING, Unreadable, headings, indexed_body_lines, indexed_list_items, links, named,
                      section_items, unfenced)
@@ -253,12 +254,13 @@ def ticket(body, repo, base, names="", title="", endpoint="", token=""):
 
 
 def summarize(text, path):
-    """Number the criteria for the job summary, so an author knows which TCn a `ticket-proof:` line names."""
-    sections = text.split("## Acceptance criteria\n\n", 1)[1].split("\n## Split off\n\n") if text else [""]
-    items = sections[0].splitlines()
+    """Number the criteria for the job summary as the gates do (ticket_items), so an author knows which TCn a
+    `ticket-proof:` line names."""
+    items = ticket_items(text)[0] if text else []
+    none = "None to walk: every criterion is split off." if text and declares_none(text) else "None linked."
+    sections = text.split("\n## Split off\n\n", 1)
     with open(path, "a", encoding="utf-8") as handle:
-        handle.write("### The ticket's criteria\n\n%s\n" % ("\n".join(
-            "- TC%d: %s" % (number, item[2:]) for number, item in enumerate(items, 1)) or "None linked."))
+        handle.write("### The ticket's criteria\n\n%s\n" % ("\n".join("- %s: %s" % item for item in items) or none))
         if len(sections) > 1:
             handle.write("\nNot walked here:\n\n%s" % sections[1])
 

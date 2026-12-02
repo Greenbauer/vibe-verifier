@@ -41,25 +41,31 @@ def away(items, wording=None):
                                     wording or " ".join(item["text"] for item in given)) for owner, given in owners.items()]
 
 
+def matched(plan_id, source, line, wording, requirements, used):
+    """(the requirements one criterion walks, the `Amendment N...: ` lead it carries or None), taking each requirement
+    once: a plan's own item by its line, an amendment's item by its wording, an amendment walked whole by all of it."""
+    section = "plan:%s" % plan_id + (", amendment %d" % source if source else "")
+    own = [item for item in requirements if item["section"] == section and item["id"] not in used]
+    if not source:
+        found, lead = [item for item in own if item["line"] == line], None
+    else:
+        lead = re.match(r"Amendment %d(?:, in place of plan criteri(?:on|a) [0-9]+(?: and [0-9]+)*)?: " % source, wording)
+        words = wording[lead.end():] if lead else wording
+        found = [item for item in own if key(item["text"]) == key(words)][:1] or (own if lead else [])
+    used.update(item["id"] for item in found)
+    return found, lead.group(0) if lead else None
+
+
 def place(plan_id, source, line, wording, requirements, used, instruction):
     """(the criteria still walked, the split-off lines) of one criterion of plan `plan_id`: from its amendment `source`,
     or with `source` 0 from the plan itself, at `line`. `used` holds the IDs earlier criteria matched, so two items of
     like wording match one requirement each; `instruction(text)` says a requirement is an instruction to the step (an
     amendment's `Replaces plan criterion N.` line), which is never walked on its own."""
-    section = "plan:%s" % plan_id + (", amendment %d" % source if source else "")
-    own = [item for item in requirements if item["section"] == section and item["id"] not in used]
-    prefix = re.match(r"Amendment %d(?:, in place of plan criteri(?:on|a) [0-9]+(?: and [0-9]+)*)?: " % source, wording)
-    words = wording[prefix.end():] if source and prefix else wording
-    if not source:
-        found = [item for item in own if item["line"] == line]
-    else:
-        found = [item for item in own if key(item["text"]) == key(words)][:1] or (own if prefix else [])
-    used.update(item["id"] for item in found)
+    found, lead = matched(plan_id, source, line, wording, requirements, used)
     given = [item for item in found if "split" in item]
     if not given:
         return [wording], []
     left = [item for item in found if "split" not in item and not instruction(item["text"])]
     if not left:
         return [], away(given, wording)
-    lead = prefix.group(0) if prefix else ""
-    return [lead + item["text"] for item in left], away(given)
+    return [(lead or "") + item["text"] for item in left], away(given)
