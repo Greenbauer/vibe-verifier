@@ -33,11 +33,14 @@ function pieces(el, icons) {
   return out;
 }
 
-// How many lines the rectangles fill: two that share more than 1px of height are one line.
+// How many lines the rectangles fill: two that share more than half the shorter one's height are one line. Lines set
+// tighter than the font's own height overlap: a 26px number at line-height 1.1 draws each line's box 31px tall, 28.6px
+// below the last, so two lines share 3px (2026-12-02).
 function lines(rects) {
   const bands = [];
+  const shared = (r, b) => Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > Math.min(r.bottom - r.top, b.bottom - b.top) / 2;
   for (const r of [...rects].sort((a, b) => a.top - b.top)) {
-    const band = bands.find(b => r.top < b.bottom - 1 && r.bottom > b.top + 1);
+    const band = bands.find(b => shared(r, b));
     if (band) { band.top = Math.min(band.top, r.top); band.bottom = Math.max(band.bottom, r.bottom); }
     else bands.push({ top: r.top, bottom: r.bottom });
   }
@@ -64,6 +67,34 @@ function wrapRules(add) {
     let n = 0;
     try { n = lines(pieces(el, isPill)); } catch (e) { continue; }   // one odd element never costs the page's other findings
     if (n > 1) add("wrapped-label", el, `its label "${text}" takes ${n} lines; a label this short belongs on one`);
+  }
+}
+
+// The broken-number rule: a number laid out on more than one line. A subscribed app's dashboard tile showed its count
+// of 739 transactions as "73" above "9" (2026-12-02): the value allowed a break anywhere (`overflow-wrap: anywhere`) and
+// a sparkline beside it took the room. Nothing a person reads as one quantity may break; a run of more than 16
+// characters is an identifier (a tracking or account number) that may have to break to fit a phone.
+const NUMBER = /\d(?:[\d,.]*\d)?/g;
+
+// Each number in text node `n` that takes more than one line, with how many it takes.
+function brokenNumbers(n) {
+  const out = [];
+  for (const m of n.textContent.matchAll(NUMBER)) {
+    if (m[0].length < 2 || m[0].length > 16) continue;
+    const range = document.createRange();
+    range.setStart(n, m.index);
+    range.setEnd(n, m.index + m[0].length);
+    const count = lines([...range.getClientRects()].filter(r => r.width > 0 && r.height > 0));
+    if (count > 1) out.push([m[0], count]);
+  }
+  return out;
+}
+
+function numberRules(add) {
+  for (const el of document.querySelectorAll("body *")) {
+    const texts = [...el.childNodes].filter(n => n.nodeType === 3 && /\d[\d,.]*\d/.test(n.textContent));
+    if (!texts.length || el.closest("svg") || hidden(el)) continue;
+    for (const [number, count] of texts.flatMap(brokenNumbers)) add("broken-number", el, `the number "${number}" breaks across ${count} lines`);
   }
 }
 

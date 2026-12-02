@@ -31,6 +31,9 @@
 //                         icon, or a CSS-drawn tick) more than 1px off the circle's middle; the mark
 //                         is measured by its ink, not its line box, since a digit sits above the
 //                         descender space its line box keeps
+//     label-off-center    the text of any other pill (a status badge, a count with a word, a pill-shaped
+//                         button) whose band from its tallest letter to its baseline sits more than 1px
+//                         above or below the pill's middle (glyph-page.js); a descender is not counted
 //     duplicate-name      two buttons a person can press in one dialog or form whose names are the same,
 //                         or one the other with words added (name-page.js); buttons of different rows
 //                         of one list or table are told apart by their rows, and two choices (role radio,
@@ -38,6 +41,8 @@
 //                         names are the same and not empty
 //     wrapped-label       a label of four words or fewer in a pill, badge, button or tab that takes more than one
 //                         line (wrap-page.js); a pill's icon above its text counts, a button's does not
+//     broken-number       a number of 2 to 16 characters (digits with their commas and points) laid out on
+//                         more than one line, "73" above "9" (wrap-page.js); a longer run is an identifier
 //     table-scroll        a table that scrolls sideways while a box around it, within the page's main region,
 //                         has room beside it for all of it (scroll-page.js)
 //     table-sliver        a table that scrolls sideways by more than 8px and at most 24px, too little to hide a column,
@@ -287,8 +292,10 @@ function audit() {
   copyRules(add);
   clippedValueRules(add);
   glyphRules(add);
+  labelRules(add);
   nameRules(add);
   wrapRules(add);
+  numberRules(add);
   scrollRules(add);
   gutterRules(add);
   insetRules(add);
