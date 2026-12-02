@@ -33,14 +33,11 @@ function pieces(el, icons) {
   return out;
 }
 
-// How many lines the rectangles fill: two that share more than half the shorter one's height are one line. Lines set
-// tighter than the font's own height overlap: a 26px number at line-height 1.1 draws each line's box 31px tall, 28.6px
-// below the last, so two lines share 3px (2026-12-02).
+// How many lines the rectangles fill: two that share more than 1px of height are one line.
 function lines(rects) {
   const bands = [];
-  const shared = (r, b) => Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > Math.min(r.bottom - r.top, b.bottom - b.top) / 2;
   for (const r of [...rects].sort((a, b) => a.top - b.top)) {
-    const band = bands.find(b => shared(r, b));
+    const band = bands.find(b => r.top < b.bottom - 1 && r.bottom > b.top + 1);
     if (band) { band.top = Math.min(band.top, r.top); band.bottom = Math.max(band.bottom, r.bottom); }
     else bands.push({ top: r.top, bottom: r.bottom });
   }
@@ -76,6 +73,18 @@ function wrapRules(add) {
 // characters is an identifier (a tracking or account number) that may have to break to fit a phone.
 const NUMBER = /\d(?:[\d,.]*\d)?/g;
 
+// How many lines one run of text takes: its boxes are one font's, so a box starting more than half its height below the
+// last starts a line. `lines` cannot tell: lines set tighter than the font's own height overlap (a 26px number at
+// line-height 1.1 draws each line's box 31px tall, 28.6px below the last, so two lines share 3px), and a label's
+// boxes of different sizes (a corner count over a button's text) overlap by little and are one line.
+function numberLines(rects) {
+  let count = 0, last = -Infinity;
+  for (const r of [...rects].sort((a, b) => a.top - b.top)) {
+    if (r.top > last + r.height / 2) { count++; last = r.top; }
+  }
+  return count;
+}
+
 // Each number in text node `n` that takes more than one line, with how many it takes.
 function brokenNumbers(n) {
   const out = [];
@@ -84,7 +93,7 @@ function brokenNumbers(n) {
     const range = document.createRange();
     range.setStart(n, m.index);
     range.setEnd(n, m.index + m[0].length);
-    const count = lines([...range.getClientRects()].filter(r => r.width > 0 && r.height > 0));
+    const count = numberLines([...range.getClientRects()].filter(r => r.width > 0 && r.height > 0));
     if (count > 1) out.push([m[0], count]);
   }
   return out;
