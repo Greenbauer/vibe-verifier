@@ -110,9 +110,10 @@ def grade(args, number, cut):
     113 blocks and an ID of one space, in 23 seconds). The gate could only refuse that, and rerunning the verdict
     reads the same file, so such a reply is asked again, up to ATTEMPTS runs. The runs share the shard's --timeout,
 which the explore job's budget is sized to, so a retry never runs past it; a reply still short is the shard's error."""
-    ids, deadline = [block["id"] for block in cut], time.monotonic() + args.timeout
+    ids, deadline, spent = [block["id"] for block in cut], time.monotonic() + args.timeout, []
     for attempt in range(1, ATTEMPTS + 1):
         output, error, seconds = grade_once(args, cut, max(1, int(deadline - time.monotonic())))
+        spent.append(seconds)
         short = None if error else short_of(output, ids)
         if not short:
             break
@@ -121,8 +122,10 @@ which the explore job's budget is sized to, so a retry never runs past it; a rep
             break
     if short:
         output, error = None, "%s, in %d run(s)" % (short, attempt)
+    # Every run's time, so the record shows what the shard took of the explore job's budget.
+    times = [run for run in spent if run is not None]
     return {"shard": number, "ids": ids, "error": error and without_runner_paths(error), "output": output,
-            "seconds": seconds}
+            "seconds": round(sum(times), 1) if times else None}
 
 
 def grade_record(args, path, sites):
