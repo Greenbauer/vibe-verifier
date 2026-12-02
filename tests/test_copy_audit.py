@@ -181,6 +181,12 @@ if os.environ.get("FAKE_BEHAVIOUR") == "limit":
     print(json.dumps({"type": "turn.failed", "error": {"message": "You've hit your usage limit. Try again at 3:05 PM."}}), flush=True)
     sys.exit(1)
 blocks = [json.loads(line) for line in args[-1].splitlines() if line.startswith('{"id"')]
+calls = len(open(os.environ["FAKE_LOG"]).read().splitlines())
+short = os.environ.get("FAKE_BEHAVIOUR") == "short" or (os.environ.get("FAKE_BEHAVIOUR") == "short-once" and calls == 1)
+if os.environ.get("FAKE_SLEEP"):
+    import time; time.sleep(float(os.environ["FAKE_SLEEP"]))
+if short:   # seen on a consumer: a reply in the schema that grades part of the shard and an ID of one space
+    blocks = blocks[:1] + [{"id": " ", "text": ""}]
 grades = [{"id": b["id"], "verdict": "FAIL" if "NS" in b["text"] else "PASS", "rule": "no-system-terms" if "NS" in b["text"] else "none",
            "quote": b["text"] if "NS" in b["text"] else "", "rewrite": "Refresh details" if "NS" in b["text"] else ""} for b in blocks]
 open(args[args.index("-o") + 1], "w").write(json.dumps({"blocks": grades}))
@@ -197,10 +203,10 @@ class Grader(unittest.TestCase):
                           "home/auth.json": json.dumps({"auth_mode": "chatgpt", "tokens": {"refresh_token": "r"}}), "codex": FAKE_CODEX})
         os.chmod(self.work / "codex", 0o755)
 
-    def run_grader(self, *args, behaviour=""):
+    def run_grader(self, *args, behaviour="", sleep=""):
         return runner("copy-audit", "--artifacts", str(self.work / "art"), "--site-file", str(self.work / "site-url"),
                       "--codex", str(self.work / "codex"), "--codex-home", str(self.work / "home"), *args,
-                      env={"FAKE_LOG": str(self.work / "calls.jsonl"), "FAKE_BEHAVIOUR": behaviour})
+                      env={"FAKE_LOG": str(self.work / "calls.jsonl"), "FAKE_BEHAVIOUR": behaviour, "FAKE_SLEEP": sleep})
 
     def test_the_model_gets_each_distinct_on_site_block_once_in_an_empty_directory(self):
         result = self.run_grader("--grade-only", "--max-blocks", "1")

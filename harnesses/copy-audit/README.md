@@ -58,7 +58,8 @@ the same step there only on a runner that has one. Then the QAE manifest line, a
 In soak its findings fail nothing; the QA review lists the ones the pull request added under Not yet blocking.
 
 A shard the model did not grade (a usage limit, a timeout, output that is not the schema) is recorded with the
-CLI's own error. The step only warns, so the walk's check is not turned red by a grade and `actions/qa-limit`
+CLI's own error. A reply in the schema that leaves blocks out or names IDs the shard was not given is asked again,
+up to three runs within the shard's `--timeout`; one still short is recorded as the shard's error, with how many blocks it graded. The step only warns, so the walk's check is not turned red by a grade and `actions/qa-limit`
 never reads it as the explorer's failure; the gate then cannot run, in soak too.
 
 ## Before a push
