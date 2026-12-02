@@ -10,7 +10,10 @@ The file is read at the base commit, never the head, so a pull request cannot re
 against. Every list item of that section, up to the next heading of the same or a higher level and
 including its subsections, becomes one criterion; nested items and continuation lines join their parent. A
 section with an `Acceptance criteria` heading of its own, at any depth below it, gives that subsection's items
-only, so a plan section can hold its sources, data model and tests beside the criteria a browser checks.
+only, so a plan section can hold its sources, data model and tests beside the criteria a browser checks. A
+section whose list is the one item `None: <why>`, the way a pull request body declares none (declares_none in
+gates/_acceptance.py), gives no criterion: its `Read from:` line says why, and a ticket left with no criterion
+declares `- None:` with each reason. A `None:` item beside other items is an ordinary criterion, as in a body.
 
     ticket.py --body pr-body.md --repo owner/name --base <sha> --out qae-inputs/ticket.md
 
@@ -224,6 +227,27 @@ def plan_criteria(body, title, endpoint, token):
     return read
 
 
+def linked_sections(found, repo, base):
+    """(a source line, the criteria, a reason each declares none) of the `Ticket:` sections. A section whose list,
+    read as the ticket file lists it, declares none as a pull request body does (declares_none: the one item
+    `None: <why>`) gives no criterion, and its source line says why; a `None:` item beside others is a criterion."""
+    sources, criteria, declared = [], [], []
+    for path, anchor in found:
+        try:
+            items = section_items(fetch(repo, path, base), anchor)
+        except Unreadable as error:
+            raise Unreadable("%s#%s: %s" % (path, anchor, error))
+        source = "- %s#%s, read from the base commit %s" % (path, anchor, base)
+        reason = declares_none("".join("- %s\n" % item for item in items))
+        if reason:
+            declared.append("%s#%s declares none: %s" % (path, anchor, reason))
+            source += ", which declares none: " + reason
+        else:
+            criteria += items
+        sources.append(source)
+    return sources, criteria, declared
+
+
 def ticket(body, repo, base, names="", title="", endpoint="", token=""):
     """(the ticket file's text, how many criteria it lists): ("", 0) without a link or a plan."""
     found = links(body)
@@ -234,21 +258,16 @@ def ticket(body, repo, base, names="", title="", endpoint="", token=""):
             raise Unreadable("the body names `%s` but links no section of it: add a line `Ticket: <path>#<heading anchor>` "
                              "for each section this pull request implements" % name)
         return "", 0
-    criteria = []
-    for path, anchor in found:
-        try:
-            criteria += section_items(fetch(repo, path, base), anchor)
-        except Unreadable as error:
-            raise Unreadable("%s#%s: %s" % (path, anchor, error))
-    sources = ["- %s#%s, read from the base commit %s" % (path, anchor, base) for path, anchor in found]
+    sources, criteria, declared = linked_sections(found, repo, base)
     away = []
     for source, items, given in plans:
         sources.append(source)
         criteria += items
         away += given
     count = len(criteria)
-    if away and not criteria:  # an empty list would read as a ticket whose criteria cannot be found
-        criteria = ["None: every criterion of the ticket is split off to another owner (below)"]
+    if not criteria:  # an empty list would read as a ticket whose criteria cannot be found
+        reasons = declared + (["every criterion of the ticket is split off to another owner (below)"] if away else [])
+        criteria = ["None: " + "; ".join(reasons)]
     text = "\n".join(["Read from:", *sources, "", "## Acceptance criteria", "",
                       *("- " + item for item in criteria)]) + "\n"
     if away:
@@ -260,7 +279,8 @@ def summarize(text, path):
     """Number the criteria for the job summary as the gates do (ticket_items), so an author knows which TCn a
     `ticket-proof:` line names."""
     items = ticket_items(text)[0] if text else []
-    none = "None to walk: every criterion is split off." if text and declares_none(text) else "None linked."
+    reason = declares_none(text) if text else None
+    none = "None to walk: %s." % reason.rstrip(".") if reason else "None linked."
     sections = text.split("\n## Split off\n\n", 1)
     with open(path, "a", encoding="utf-8") as handle:
         handle.write("### The ticket's criteria\n\n%s\n" % ("\n".join("- %s: %s" % item for item in items) or none))

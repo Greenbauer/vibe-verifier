@@ -294,6 +294,10 @@ now reads the ticket by default, and the harness holds the pull request to its c
   criteria a browser checks. An empty one is a section with no items and fails the step; it never
   falls back to the whole section. (Linking the subsection's own anchor is fragile: GitHub numbers
   repeated headings by order, `#acceptance-criteria-3`.)
+- A section whose list is the one item `- None: <why>` declares that nothing in it renders, read as a
+  pull request body's `- None:` is: it gives no criterion, and the ticket file's `Read from:` line for
+  it says why. A ticket left with no criterion declares `- None:` with each section's reason. A `None:`
+  item beside other items is an ordinary criterion, as it is in a body, and the explorer walks it.
 - Its `names:` input is a regular expression for the spec files a `Ticket:` line can point at
   (`docs/plans/continuation\.md`). A body that names one outside a code fence and has no `Ticket:`
   line fails the step, telling the author to link the section. It fails rather than warns: the
