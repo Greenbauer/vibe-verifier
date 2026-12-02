@@ -265,8 +265,10 @@ def ticket(body, repo, base, names="", title="", endpoint="", token=""):
         criteria += items
         away += given
     count = len(criteria)
-    if not criteria:  # an empty list would read as a ticket whose criteria cannot be found
-        reasons = declared + (["every criterion of the ticket is split off to another owner (below)"] if away else [])
+    # An empty list would read as a ticket whose criteria cannot be found. With no reason (a plan whose every
+    # criterion an amendment retires) it is one: the gates refuse it rather than pass a ticket with nothing to walk.
+    reasons = declared + (["every criterion of the ticket is split off to another owner (below)"] if away else [])
+    if reasons and not criteria:
         criteria = ["None: " + "; ".join(reasons)]
     text = "\n".join(["Read from:", *sources, "", "## Acceptance criteria", "",
                       *("- " + item for item in criteria)]) + "\n"
