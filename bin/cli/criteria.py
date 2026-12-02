@@ -10,6 +10,7 @@ import sys
 from _acceptance import (annotations, baseline_problems, body_criteria as read_criteria, carried, declares_none,
                          NO_CRITERIA, no_criteria_message, not_required, split_ticket, ticket_items)
 import qae_artifacts
+from _ticket_proofs import ticket_split_off
 from _qae_rules import ENVIRONMENTAL
 from cli.qae_shards import TURNS_PER_WALK, shard_plan, turns_per_walk_problem
 from cli.runner import GATES, fail, judged_entries, read_text
@@ -61,6 +62,8 @@ def print_criteria(args, text, ticket_text):
         print("ticket: %s" % problem)
     for item, _ in proven:
         print("%s proven by a test, not walked" % item)
+    for ids, owner in ticket_split_off(ticket_text):
+        print("%s split to %s, not walked" % (ids, owner))
     for item, wording in wanted:
         notes = annotations(wording)
         for label, values in (("references", notes.references), ("roles", notes.roles), ("malformed", notes.malformed)):

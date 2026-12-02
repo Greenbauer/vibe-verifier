@@ -94,12 +94,13 @@ import json
 import os
 import re
 
-from _acceptance import (ANCHOR_FORMS, NO_CRITERIA, PROOF_TOKEN, anchors, anchors_in, annotations, baseline_problems,
+from _acceptance import (ANCHOR_FORMS, NO_CRITERIA, anchors, anchors_in, annotations, baseline_problems,
                          body_criteria, check_lines, declares_none, no_criteria_message, png_size,
-                         resolves, said, split_ticket, ticket_items, ticket_proofs, verdict)
+                         resolves, said, split_ticket, ticket_items, verdict)
 from _contract import CannotRun, Finding, qualify, run_gate, tracked_files
 from _features import add_selection_arguments, describe, selection
 from _reference_check import claim_of
+from _ticket_proofs import proof_findings, ticket_split_off
 from _references import STEP_LINE, comparison_findings, reference_finding, second_look
 
 GATE = "acceptance-verdict"
@@ -139,39 +140,6 @@ def line_finding(item, wording, carried, token, repo, tracked, artifacts):
     return None
 
 
-
-
-def proof_finding(item, carried, repo, tracked):
-    """Why the `ticket-proof:` lines a body carries for ticket criterion `item` are not exactly one whose anchor
-    resolves in the tree at the head, or None. Never under the artifacts: the explorer writes those."""
-    if len(carried) != 1:
-        return "%s has %d `%s:` lines; exactly one is allowed" % (item, len(carried), PROOF_TOKEN)
-    found = anchors_in(said(carried[0], PROOF_TOKEN))
-    if not found:
-        return "%s: its `%s:` line names no test; cite %s" % (item, PROOF_TOKEN, ANCHOR_FORMS)
-    reasons = [resolves(anchor, repo, tracked) for anchor in found]
-    if all(reasons):
-        return "%s: no anchor of its `%s:` line resolves at the head: %s" % (item, PROOF_TOKEN, "; ".join(reasons))
-    return None
-
-
-def proof_findings(ticket, criteria_text, repo):
-    """Findings for the ticket criteria the body proves with a test instead of a walk: each proof must resolve,
-    and a proof line for no ticket criterion is a typo that would otherwise prove nothing silently."""
-    proofs = ticket_proofs(criteria_text)
-    known = {item.casefold() for item, _ in ticket}
-    findings = [Finding("`%s: %s` names no criterion of the ticket" % (PROOF_TOKEN, item))
-                for item in sorted(proofs) if item not in known]
-    proven = split_ticket(ticket, criteria_text)[1]
-    tracked = set(tracked_files(repo)) if proven else set()
-    for item, _ in proven:
-        why = proof_finding(item, proofs[item.casefold()], repo, tracked)
-        if why:
-            findings.append(Finding(why))
-        else:
-            print("%s: %s is proven by a test the pull request names, not walked: %s"
-                  % (GATE, item, said(proofs[item.casefold()][0], PROOF_TOKEN)))
-    return findings
 
 
 def declared_references(path):
@@ -325,9 +293,12 @@ def body_findings(text, body, reason, has_other, path):
 
 def check(args):
     criteria_text = read_input(args.criteria, "criteria")
-    ticket, problem = ticket_items(read_input(args.ticket, "ticket") if args.ticket else "", args.ticket)
+    ticket_text = read_input(args.ticket, "ticket") if args.ticket else ""
+    ticket, problem = ticket_items(ticket_text, args.ticket)
+    for ids, owner in ticket_split_off(ticket_text):
+        print("%s: %s split to %s, not graded here" % (GATE, ids, owner))
     reason = declares_none(criteria_text)
-    proofs = proof_findings(ticket, criteria_text, args.repo)
+    proofs = proof_findings(GATE, ticket, criteria_text, args.repo)
     if reason and not (ticket or problem):
         print("%s: nothing to verify, declared: %s" % (GATE, reason))
         return proofs

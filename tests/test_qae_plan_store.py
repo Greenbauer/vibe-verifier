@@ -22,6 +22,7 @@ AMENDED = {"body": "## Amendment 1: rounding\n\nRound to the cent.\n\n**Added ac
                    "4. A price of 1.005 shows as 1.01.\n5. The PDF uses the same rounding.\n\n**Out of scope**\n- Not this\n"}
 PLAIN_AMENDMENT = {"body": "Also show the currency code\nbeside every total."}
 PLAN_ID = "5d2e1d27-1c19-4f5f-a5be-99f64acddd0a"
+OTHER = "a8f1bf53-0a04-4d73-8ebd-57bffa15257d"
 
 
 class PlanStore(unittest.TestCase):
@@ -121,15 +122,56 @@ class PlanStore(unittest.TestCase):
 
     def test_a_split_off_lines_plan_is_another_owners_and_not_read(self):
         # `Split off: <IDs> -> [plan:<id>]` gives the proof audit's requirements to that plan (gates/_proof_requirements.py).
-        other = "a8f1bf53-0a04-4d73-8ebd-57bffa15257d"
         self.plans[PLAN_ID] = {"planMarkdown": STORED_PLAN, "amendments": []}
-        result, text = self.run_ticket(BODY + "\nSplit off: PL-2 -> [plan:%s]\n" % other, title="[plan:%s]" % PLAN_ID)
+        result, text = self.run_ticket(BODY + "\nSplit off: PL-3 -> [plan:%s]\n" % OTHER, title="[plan:%s]" % PLAN_ID)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("ticket: 4 criteria", result.stdout)
         self.assertEqual(self.seen, [("/api/v1/plans/%s" % PLAN_ID, "Bearer secret")])
-        result, text = self.run_ticket("Split off: PL-2 -> [plan:%s]\n" % other)
+        result, text = self.run_ticket("Split off: PL-2 -> [plan:%s]\n" % OTHER)
         self.assertEqual((result.returncode, text), (0, ""), result.stderr)
         self.assertEqual(len(self.seen), 1)
+
+    def test_a_split_off_requirement_is_listed_as_split_and_gets_no_criterion(self):
+        # The proof audit cuts STORED_PLAN into PL-1 (the goal), PL-2..PL-4 (the Acceptance items), PL-5 (Test steps),
+        # PL-6 (the refund), and AMENDED into AM1-1 (Round to the cent.), AM1-2 and AM1-3 (its added criteria).
+        self.plans[PLAN_ID] = {"planMarkdown": STORED_PLAN, "amendments": [AMENDED, PLAIN_AMENDMENT]}
+        body = BODY + "\nSplit off: PL-2, AM1-2, AM2-1 -> [plan:%s]\n" % OTHER
+        result, text = self.run_ticket(body, title="[plan:%s]" % PLAN_ID, summary=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ticket: 4 criteria", result.stdout)
+        criteria = text.split("## Acceptance criteria\n\n", 1)[1].split("\n## Split off\n\n")
+        self.assertEqual(criteria[0].splitlines(), [
+            "- The checkout total matches the cart, tax included.", "- Unit tests cover the euro formatter.",
+            "- A refund shows in euros", "- The PDF uses the same rounding."])
+        self.assertEqual(criteria[1].splitlines(), [
+            "- PL-2 split to [plan:%s]: Prices show in euros on the shop page." % OTHER,
+            "- AM1-2 split to [plan:%s]: A price of 1.005 shows as 1.01." % OTHER,
+            "- AM2-1 split to [plan:%s]: Amendment 2: Also show the currency code beside every total." % OTHER])
+        summary = Path(self.work, "summary.md").read_text()
+        self.assertIn("- TC1: The checkout total matches the cart, tax included.\n", summary)
+        self.assertIn("- PL-2 split to [plan:%s]: Prices show in euros on the shop page.\n" % OTHER, summary)
+        # The criteria job walks four ticket criteria beside the body's AC1, and says where the split ones went.
+        write(self.work, {"pr-body.md": body})
+        read = runner("criteria", os.path.join(self.work, "pr-body.md"), "--ticket", os.path.join(self.work, "ticket.md"))
+        self.assertEqual(read.stdout.splitlines()[0], "criteria: 5", read.stdout + read.stderr)
+        self.assertIn("AM2-1 split to [plan:%s], not walked" % OTHER, read.stdout)
+
+    def test_a_requirement_no_split_off_line_names_keeps_its_criterion(self):
+        self.plans[PLAN_ID] = {"planMarkdown": STORED_PLAN, "amendments": [AMENDED, PLAIN_AMENDMENT]}
+        # AM1-1 is only part of amendment 1, so its added criteria stay; amendment 2 is split whole or not at all.
+        result, text = self.run_ticket(BODY + "\nSplit off: AM1-1 -> #12\n", title="[plan:%s]" % PLAN_ID)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ticket: 7 criteria", result.stdout)
+        self.assertNotIn("## Split off", text)
+        self.assertIn("- Amendment 2: Also show the currency code beside every total.", text)
+
+    def test_a_split_off_line_the_proof_audit_refuses_fails_here_too(self):
+        self.plans[PLAN_ID] = {"planMarkdown": STORED_PLAN, "amendments": []}
+        for line, says in (("Split off: PL-99 -> #12", "no plan this pull request names in the plan store defines PL-99"),
+                           ("Split off: PL-2 -> somewhere", "is not a split-off line"),
+                           ("Split off: PL-2 -> [plan:%s]" % PLAN_ID, "which is this pull request or the plan it implements")):
+            result, _ = self.run_ticket(BODY + "\n%s\n" % line, title="[plan:%s]" % PLAN_ID)
+            self.assertEqual(result.returncode, 2, line)
+            self.assertIn(says, result.stderr)
 
     def test_a_plan_with_no_acceptance_heading_is_walked_on_its_whole_wording(self):
         # A consumer's plan written with "## User-facing flow" and "## Test" and no Acceptance heading was refused

@@ -45,7 +45,14 @@ retires them. The newest amendment to name a criterion wins it, and an amendment
 one took is dropped with them. Only the plan store's amendments carry the line, never the pull request: the requester
 changes the requirement, the author cannot. A number the plan has no criterion for, or a line that starts "Replaces
 plan criteri" but does not parse, exits 2.
-They follow any `Ticket:` section's criteria. A plan with nothing to walk at all, a store
+They follow any `Ticket:` section's criteria.
+
+A body line `Split off: <ID>[, <ID> ...] -> <owner>` gives those requirements of a stored plan to another pull
+request or plan. It is read by the proof audit's own parser and rules (gates/_proof_requirements.py, which names the
+IDs `PL-1`, `AM1-1`, ... as gates/_plan_store.py cuts them), so the two steps never disagree on what was split. A
+criterion whose wording is a split-off requirement's is left out of the criteria and listed under `## Split off` as
+`- <ID> split to <owner>: <wording>`; an amendment walked as one criterion is left out only when every requirement it
+was cut into is split off. A split-off line the proof audit refuses exits 2 here too. A plan with nothing to walk at all, a store
 that does not answer 200, or a marker with no token exits 2: a plan the step could not read never reads as "no
 ticket". The store is read when the step runs, so a plan amended later is graded on the next run.
 """
@@ -58,7 +65,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "gates"))
-from _plan_store import BOLD_LINE, PLAN_COMMENT, stored_plans, wording
+from _contract import CannotRun
+from _plan_store import BOLD_LINE, PLAN_COMMENT, plan_requirements, stored_plans, wording
+from _proof_requirements import split
 from _ticket import (HEADING, Unreadable, headings, indexed_body_lines, indexed_list_items, links, named,
                      section_items, unfenced)
 
@@ -170,8 +179,8 @@ def in_place(number, names, found, owners):
 
 
 def plan_items(plan_id, plan):
-    """A plan's criteria: its Acceptance sections' items, each in place of the plan criteria an amendment replaces,
-    then each other amendment's, oldest first."""
+    """A plan's criteria, each (the amendment it comes from or 0 for the plan, its wording): its Acceptance sections'
+    items, each in place of the plan criteria an amendment replaces, then each other amendment's, oldest first."""
     items = plan_body_items(plan["planMarkdown"])
     if not items:
         raise Unreadable("plan %s has no Acceptance item, list item or paragraph to walk" % plan_id)
@@ -180,21 +189,56 @@ def plan_items(plan_id, plan):
     for index, item in enumerate(items):
         owner = owners.get(index)
         if owner is None:
-            criteria.append(item)
+            criteria.append((0, item))
         elif owner not in placed:
             placed.add(owner)
-            criteria += in_place(*amendments[owner - 1], owners)
-    return criteria + [text for _, names, found in amendments if not names for text in found]
+            criteria += [(owner, text) for text in in_place(*amendments[owner - 1], owners)]
+    return criteria + [(number, text) for number, names, found in amendments if not names for text in found]
+
+
+def split_to(plan_id, source, wording, requirements):
+    """The (IDs, owner) a criterion of plan `plan_id`'s amendment `source` (0 for the plan itself) is split off to, or
+    None: its wording is a split-off requirement's, or it is an amendment walked whole and every requirement that
+    amendment was cut into is split off to one owner."""
+    section = "plan:%s" % plan_id + (", amendment %d" % source if source else "")
+    own = [item for item in requirements if item["section"] == section]
+    whole = re.compile(r"^Amendment %d(?:, in place of plan criteri(?:on|a) [0-9]+(?: and [0-9]+)*)?: " % source)
+    words = whole.sub("", wording) if source else wording
+    for item in own:
+        if "split" in item and item["text"] == words:
+            return [item["id"]], item["split"]
+    owners = {item.get("split") for item in own}
+    if words != wording and len(owners) == 1 and None not in owners:
+        return [item["id"] for item in own], owners.pop()
+    return None
 
 
 def plan_criteria(body, title, endpoint, token):
-    """([(source line, criteria)] of each plan the title or body names), or [] when no store is named."""
-    read = []
-    for plan_id, plan in stored_plans(title, body, endpoint, token):
+    """([(source line, criteria, split-off lines)] of each plan the title or body names), or [] when no store is
+    named. A `Split off:` line is checked by the proof audit's rules (`split`), and refused here when it refuses it."""
+    plans = stored_plans(title, body, endpoint, token)
+    found = []
+    for plan_id, plan in plans:
         try:
-            read.append(("- plan %s, read from the plan store" % plan_id, plan_items(plan_id, plan)))
+            found.append((plan_id, plan_items(plan_id, plan)))
         except Unreadable as error:
             raise Unreadable("plan %s: %s" % (plan_id, error))
+    requirements = plan_requirements(plans)
+    if plans:  # a body that names no plan here splits nothing this step reads
+        try:
+            split(requirements, plans, body, "")
+        except CannotRun as error:
+            raise Unreadable(str(error))
+    read = []
+    for plan_id, items in found:
+        kept, away = [], []
+        for source, wording in items:
+            given = split_to(plan_id, source, wording, requirements)
+            if given:
+                away.append("%s split to %s: %s" % (", ".join(given[0]), given[1], wording))
+            else:
+                kept.append(wording)
+        read.append(("- plan %s, read from the plan store" % plan_id, kept, away))
     return read
 
 
@@ -215,20 +259,27 @@ def ticket(body, repo, base, names="", title="", endpoint="", token=""):
         except Unreadable as error:
             raise Unreadable("%s#%s: %s" % (path, anchor, error))
     sources = ["- %s#%s, read from the base commit %s" % (path, anchor, base) for path, anchor in found]
-    for source, items in plans:
+    away = []
+    for source, items, given in plans:
         sources.append(source)
         criteria += items
+        away += given
     text = "\n".join(["Read from:", *sources, "", "## Acceptance criteria", "",
                       *("- " + item for item in criteria)]) + "\n"
+    if away:
+        text += "\n## Split off\n\n" + "".join("- %s\n" % line for line in away)
     return text, len(criteria)
 
 
 def summarize(text, path):
     """Number the criteria for the job summary, so an author knows which TCn a `ticket-proof:` line names."""
-    items = text.split("## Acceptance criteria\n\n", 1)[1].splitlines() if text else []
+    sections = text.split("## Acceptance criteria\n\n", 1)[1].split("\n## Split off\n\n") if text else [""]
+    items = sections[0].splitlines()
     with open(path, "a", encoding="utf-8") as handle:
         handle.write("### The ticket's criteria\n\n%s\n" % ("\n".join(
             "- TC%d: %s" % (number, item[2:]) for number, item in enumerate(items, 1)) or "None linked."))
+        if len(sections) > 1:
+            handle.write("\nNot walked here:\n\n%s" % sections[1])
 
 
 def main(argv=None):
