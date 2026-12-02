@@ -130,7 +130,9 @@ function glyphRules(add) {
 // in an 18.7px pill (2026-12-02): the badge centered its line box, and Chromium rounds a 10.5px Inter's ascent down and
 // descent up and puts the half-leading of line-height 1.4 below the text. The glyph rule judges only a mark of three
 // characters or fewer in a pill no wider than three times its height. The label is measured as a person reads it,
-// from the top of its tallest letter to its baseline: a descender ("p" in "update") hangs below the line a person centers.
+// as its font's cap height standing on its baseline, whatever letters it holds: a lowercase "open" has no letter that
+// tall, and its x-height band sits about a pixel below a cap band a person reads as centered; a descender ("p" in
+// "update") hangs below the line a person centers.
 // `pill`, `lines`, `pieces`, `hidden` and `iconText` come from wrap-page.js, which ui-audit.js runs in the same script.
 function labelInk(el, measure) {
   if (lines(pieces(el, true)) > 1) return null;   // text or an icon on a second line: wrapped-label's
@@ -140,8 +142,8 @@ function labelInk(el, measure) {
     if (!n.textContent.trim()) continue;
     for (let p = n.parentElement; p !== el; p = p.parentElement) if (boxed(p)) return null;   // a badge inside is judged on its own
     if (hidden(n.parentElement) || iconText(n.parentElement)) continue;
-    const ink = textInk(n, measure);
-    top = Math.min(top, ink.top);
+    const ink = textInk(n, measure);   // sets measure's font to this text's
+    top = Math.min(top, ink.baseline - measure.measureText("H").actualBoundingBoxAscent);
     baseline = baseline === null ? ink.baseline : Math.max(baseline, ink.baseline);
   }
   return baseline === null ? null : { top, bottom: baseline };

@@ -26,9 +26,9 @@ SCREENS = {
 <div style="{TILE}"><div style="{ROW}"><span style="{VALUE}overflow-wrap:anywhere">739</span>{SPARK}</div></div>
 <p style="width:60px"><span style="{PILL}display:inline-block;max-width:44px;padding:2px 8px"><svg width=10 height=10></svg> 12.5%</span></p>""",
     # The same badges centered by line-height normal and even padding (a descender, "p", hangs below the line a person
-    # centers); the tile's count kept whole by break-word, its sparkline wrapping under it; a 24-digit tracking number
+    # centers, and a lowercase "open" is judged by its font's cap height, not its shorter letters); the tile's count kept whole by break-word, its sparkline wrapping under it; a 24-digit tracking number
     # breaking to fit (an identifier, not a quantity); a count badge (glyph-off-center's).
-    "good": f"""<p><span style="{PILL}padding:3px 8px;line-height:normal">1 fill</span> <span style="{PILL}padding:3px 8px;line-height:normal">1 update</span></p>
+    "good": f"""<p><span style="{PILL}padding:3px 8px;line-height:normal">1 fill</span> <span style="{PILL}padding:3px 8px;line-height:normal">1 update</span> <span style="{PILL}padding:4px 10px;line-height:normal;font-size:14px">open</span> <span style="{PILL}padding:4px 10px;line-height:normal;font-size:16px">error</span></p>
 <div style="{TILE}"><div style="{ROW}flex-wrap:wrap"><span style="{VALUE}overflow-wrap:break-word">739</span>{SPARK}</div></div>
 <p style="width:60px;overflow-wrap:anywhere">Tracking 123456789012345678901234</p>
 <p><span style="{PILL}justify-content:center;width:20px;height:20px;box-sizing:border-box;background:#e55;color:#fff;border:0">6</span></p>""",

@@ -32,7 +32,7 @@
 //                         is measured by its ink, not its line box, since a digit sits above the
 //                         descender space its line box keeps
 //     label-off-center    the text of any other pill (a status badge, a count with a word, a pill-shaped
-//                         button) whose band from its tallest letter to its baseline sits more than 1px
+//                         button) whose cap-height band on its baseline sits more than 1px
 //                         above or below the pill's middle (glyph-page.js); a descender is not counted
 //     duplicate-name      two buttons a person can press in one dialog or form whose names are the same,
 //                         or one the other with words added (name-page.js); buttons of different rows
