@@ -181,6 +181,10 @@ if os.environ.get("FAKE_BEHAVIOUR") == "limit":
     print(json.dumps({"type": "turn.failed", "error": {"message": "You've hit your usage limit. Try again at 3:05 PM."}}), flush=True)
     sys.exit(1)
 blocks = [json.loads(line) for line in args[-1].splitlines() if line.startswith('{"id"')]
+calls = len(open(os.environ["FAKE_LOG"]).read().splitlines())
+short = os.environ.get("FAKE_BEHAVIOUR") == "short" or (os.environ.get("FAKE_BEHAVIOUR") == "short-once" and calls == 1)
+if short:   # seen on a consumer: a reply in the schema that grades part of the shard and an ID of one space
+    blocks = blocks[:1] + [{"id": " ", "text": ""}]
 grades = [{"id": b["id"], "verdict": "FAIL" if "NS" in b["text"] else "PASS", "rule": "no-system-terms" if "NS" in b["text"] else "none",
            "quote": b["text"] if "NS" in b["text"] else "", "rewrite": "Refresh details" if "NS" in b["text"] else ""} for b in blocks]
 open(args[args.index("-o") + 1], "w").write(json.dumps({"blocks": grades}))
@@ -228,6 +232,26 @@ class Grader(unittest.TestCase):
         shard = json.loads((self.work / "art" / "copy-grades.json").read_text())["shards"][0]
         self.assertIn("usage limit", shard["error"])
         self.assertIsNone(shard["output"])
+
+    def test_a_reply_that_leaves_blocks_out_is_asked_again(self):
+        result = self.run_grader("--grade-only", behaviour="short-once")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("run 1 of 3: the model graded 1 of the 2 block(s) it was given and 1 it was not given", result.stdout)
+        shard = json.loads((self.work / "art" / "copy-grades.json").read_text())["shards"][0]
+        self.assertIsNone(shard["error"])
+        self.assertEqual(sorted(g["id"] for g in shard["output"]["blocks"]), sorted(shard["ids"]))
+        self.assertEqual(len((self.work / "calls.jsonl").read_text().splitlines()), 2)
+
+    def test_a_reply_still_short_after_three_runs_is_the_shards_error_and_the_gate_names_it(self):
+        result = self.run_grader("--grade-only", behaviour="short")
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertEqual(len((self.work / "calls.jsonl").read_text().splitlines()), 3)
+        shard = json.loads((self.work / "art" / "copy-grades.json").read_text())["shards"][0]
+        self.assertIsNone(shard["output"])
+        self.assertIn("graded 1 of the 2 block(s) it was given and 1 it was not given, in each of 3 runs", shard["error"])
+        verdict = gate("copy-audit", str(self.work), "--artifacts", str(self.work / "art"), "--site-file", str(self.work / "site-url"))
+        self.assertEqual(verdict.returncode, 2, verdict.stdout + verdict.stderr)
+        self.assertIn("shard 1 was not graded: the model graded 1 of the 2", verdict.stdout + verdict.stderr)
 
 
 READ = r"""

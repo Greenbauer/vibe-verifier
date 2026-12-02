@@ -15,7 +15,8 @@ A block's ID is a digest of its text, so the gate derives the same IDs from the 
 declared site are graded (--site-file, as the gate's). The blocks are cut into shards of at most --max-blocks,
 graded at most --jobs at once, and each record's grades are written beside it as copy-grades.json: per shard, the
 IDs it was given, the model's output, and the Codex CLI's own error when the run failed (a usage limit, a timeout,
-output that is not JSON), which the gate reports as could not run, never as a pass. Exit 0 when every shard was
+output that is not JSON, or a reply that still leaves blocks out or names IDs it was not given after three runs),
+which the gate reports as could not run, never as a pass. Exit 0 when every shard was
 graded, 2 when one was not.
 """
 import concurrent.futures
@@ -44,6 +45,7 @@ GATE = os.path.join(ROOT, "gates", "copy_audit.py")
 RECORD = "copy.jsonl"
 GRADES = "copy-grades.json"
 DEFAULT_MAX_BLOCKS = 120
+ATTEMPTS = 3  # runs of the model on a shard whose reply leaves blocks out
 DEFAULT_TIMEOUT = 1500  # seconds a shard may take: the explore job's budget is 30 minutes for the explorer
 
 
@@ -68,8 +70,22 @@ def render_prompt(cut):
     return template.replace("BLOCKS", listed, 1)
 
 
-def grade(args, number, cut):
-    """One shard's envelope: the IDs it was given, the model's output, or the reason there is none."""
+def short_of(output, ids):
+    """Why a reply that held to the schema still does not grade exactly `ids`, or None when it does. A reply that
+    is not the schema's shape is left to the gate's schema check."""
+    listed = output.get("blocks") if isinstance(output, dict) else None
+    if not isinstance(listed, list):
+        return None
+    graded = {grade.get("id") for grade in listed if isinstance(grade, dict)}
+    missing, stray = set(ids) - graded, graded - set(ids)
+    if not missing and not stray:
+        return None
+    return "the model graded %d of the %d block(s) it was given%s" % (
+        len(set(ids) & graded), len(set(ids)), " and %d it was not given" % len(stray) if stray else "")
+
+
+def grade_once(args, cut):
+    """(output, error, seconds) of one run of the model on one shard."""
     work = tempfile.mkdtemp(prefix="vv-copy-audit-")
     try:
         # The model's directory: empty, and a Git repository because the Codex CLI runs only in one. Its output
@@ -77,13 +93,30 @@ def grade(args, number, cut):
         empty = os.path.join(work, "empty")
         subprocess.run(["git", "init", "-q", empty], check=True)
         codex = types.SimpleNamespace(**dict(vars(args), repo=empty, grades=None))
-        output, error, seconds = run_codex(codex, render_prompt(cut), work, SCHEMA)
+        return run_codex(codex, render_prompt(cut), work, SCHEMA)
     except CannotRun as reason:
-        output, error, seconds = None, str(reason), None
+        return None, str(reason), None
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    return {"shard": number, "ids": [block["id"] for block in cut], "error": error and without_runner_paths(error),
-            "output": output, "seconds": seconds}
+
+
+def grade(args, number, cut):
+    """One shard's envelope: the IDs it was given, the model's output, or the reason there is none.
+
+    A reply can hold to the schema and still leave blocks out or name IDs it was not given (seen on a consumer: 42 of
+    113 blocks and an ID of one space, in 23 seconds). The gate could only refuse that, and rerunning the verdict
+    reads the same file, so such a reply is asked again, up to ATTEMPTS runs; one still short is the shard's error."""
+    ids = [block["id"] for block in cut]
+    for attempt in range(1, ATTEMPTS + 1):
+        output, error, seconds = grade_once(args, cut)
+        short = None if error else short_of(output, ids)
+        if not short:
+            break
+        print("%s: shard %d, run %d of %d: %s" % (NAME, number, attempt, ATTEMPTS, short), flush=True)
+    if short:
+        output, error = None, "%s, in each of %d runs" % (short, ATTEMPTS)
+    return {"shard": number, "ids": ids, "error": error and without_runner_paths(error), "output": output,
+            "seconds": seconds}
 
 
 def grade_record(args, path, sites):
