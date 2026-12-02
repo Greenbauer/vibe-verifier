@@ -211,9 +211,9 @@ def plan_criteria(body, title, endpoint, token):
     split_off.check(requirements, plans, body, links(body))
     read = []
     for plan_id, items in found:
-        kept, away = [], []
+        kept, away, used = [], [], set()
         for source, line, wording in items:
-            walked, given = split_off.place(plan_id, source, line, wording, requirements)
+            walked, given = split_off.place(plan_id, source, line, wording, requirements, used, REPLACES.match)
             kept += walked
             away += given
         read.append(("- plan %s, read from the plan store" % plan_id, kept, away))

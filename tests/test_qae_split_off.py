@@ -25,9 +25,9 @@ def walk(markdown, amendments=(), body="", links=()):
     plans = [(PLAN, {"planMarkdown": markdown, "amendments": [{"body": text} for text in amendments]})]
     requirements = plan_requirements(plans)
     split_off.check(requirements, plans, body, list(links))
-    kept, away = [], []
+    kept, away, used = [], [], set()
     for source, line, wording in ticket.plan_items(PLAN, plans[0][1]):
-        walked, given = split_off.place(PLAN, source, line, wording, requirements)
+        walked, given = split_off.place(PLAN, source, line, wording, requirements, used, ticket.REPLACES.match)
         kept, away = kept + walked, away + given
     return kept, away
 
@@ -68,6 +68,17 @@ class SplitOff(unittest.TestCase):
         self.assertEqual(kept, ["Goal."])
         self.assertEqual(away, ["AM1-1 split to #12: Amendment 1: %s" % " ".join(TWO.split()),
                                 "AM1-2 split to #13: Amendment 1: %s" % " ".join(TWO.split())])
+
+    def test_a_replaces_line_is_never_walked_and_like_items_split_one_each(self):
+        plan = "# T\n\n## Acceptance\n\n- One.\n- Two.\n"
+        replacing = "Replaces plan criterion 1.\n\nFirst new X.\n\nSecond new Y."
+        kept, away = walk(plan, [replacing], "Split off: AM1-2 -> #12\n")
+        self.assertEqual(kept, ["Amendment 1, in place of plan criterion 1: Second new Y.", "Two."])
+        self.assertEqual(away, ["AM1-2 split to #12: First new X."])
+        same = "**Added acceptance criteria**\n\n- Same.\n- Same."
+        kept, away = walk(plan, [same], "Split off: AM1-1 -> #12\n")
+        self.assertEqual(kept, ["One.", "Two.", "Same."])
+        self.assertEqual(away, ["AM1-1 split to #12: Same."])
 
     def test_a_plan_item_is_matched_by_its_line_never_by_like_wording(self):
         plan = "# T\n\nA one.\n\n## Acceptance criteria\n\n- A one.\n- B two <!-- n -->.\n"
