@@ -183,6 +183,8 @@ if os.environ.get("FAKE_BEHAVIOUR") == "limit":
 blocks = [json.loads(line) for line in args[-1].splitlines() if line.startswith('{"id"')]
 calls = len(open(os.environ["FAKE_LOG"]).read().splitlines())
 short = os.environ.get("FAKE_BEHAVIOUR") == "short" or (os.environ.get("FAKE_BEHAVIOUR") == "short-once" and calls == 1)
+if os.environ.get("FAKE_SLEEP"):
+    import time; time.sleep(float(os.environ["FAKE_SLEEP"]))
 if short:   # seen on a consumer: a reply in the schema that grades part of the shard and an ID of one space
     blocks = blocks[:1] + [{"id": " ", "text": ""}]
 grades = [{"id": b["id"], "verdict": "FAIL" if "NS" in b["text"] else "PASS", "rule": "no-system-terms" if "NS" in b["text"] else "none",
@@ -201,10 +203,10 @@ class Grader(unittest.TestCase):
                           "home/auth.json": json.dumps({"auth_mode": "chatgpt", "tokens": {"refresh_token": "r"}}), "codex": FAKE_CODEX})
         os.chmod(self.work / "codex", 0o755)
 
-    def run_grader(self, *args, behaviour=""):
+    def run_grader(self, *args, behaviour="", sleep=""):
         return runner("copy-audit", "--artifacts", str(self.work / "art"), "--site-file", str(self.work / "site-url"),
                       "--codex", str(self.work / "codex"), "--codex-home", str(self.work / "home"), *args,
-                      env={"FAKE_LOG": str(self.work / "calls.jsonl"), "FAKE_BEHAVIOUR": behaviour})
+                      env={"FAKE_LOG": str(self.work / "calls.jsonl"), "FAKE_BEHAVIOUR": behaviour, "FAKE_SLEEP": sleep})
 
     def test_the_model_gets_each_distinct_on_site_block_once_in_an_empty_directory(self):
         result = self.run_grader("--grade-only", "--max-blocks", "1")
@@ -248,10 +250,18 @@ class Grader(unittest.TestCase):
         self.assertEqual(len((self.work / "calls.jsonl").read_text().splitlines()), 3)
         shard = json.loads((self.work / "art" / "copy-grades.json").read_text())["shards"][0]
         self.assertIsNone(shard["output"])
-        self.assertIn("graded 1 of the 2 block(s) it was given and 1 it was not given, in each of 3 runs", shard["error"])
+        self.assertIn("graded 1 of the 2 block(s) it was given and 1 it was not given, in 3 run(s)", shard["error"])
         verdict = gate("copy-audit", str(self.work), "--artifacts", str(self.work / "art"), "--site-file", str(self.work / "site-url"))
         self.assertEqual(verdict.returncode, 2, verdict.stdout + verdict.stderr)
         self.assertIn("shard 1 was not graded: the model graded 1 of the 2", verdict.stdout + verdict.stderr)
+
+    def test_a_short_reply_is_not_asked_again_once_the_shards_time_is_nearly_spent(self):
+        # The runs share --timeout, the explore job's budget: no retry starts with less than RETRY_SECONDS left.
+        result = self.run_grader("--grade-only", "--timeout", "30", behaviour="short", sleep="0.5")
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertEqual(len((self.work / "calls.jsonl").read_text().splitlines()), 1)
+        shard = json.loads((self.work / "art" / "copy-grades.json").read_text())["shards"][0]
+        self.assertIn("in 1 run(s)", shard["error"])
 
 
 READ = r"""
