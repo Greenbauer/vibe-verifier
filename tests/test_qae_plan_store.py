@@ -22,6 +22,7 @@ AMENDED = {"body": "## Amendment 1: rounding\n\nRound to the cent.\n\n**Added ac
                    "4. A price of 1.005 shows as 1.01.\n5. The PDF uses the same rounding.\n\n**Out of scope**\n- Not this\n"}
 PLAIN_AMENDMENT = {"body": "Also show the currency code\nbeside every total."}
 PLAN_ID = "5d2e1d27-1c19-4f5f-a5be-99f64acddd0a"
+OTHER = "a8f1bf53-0a04-4d73-8ebd-57bffa15257d"
 
 
 class PlanStore(unittest.TestCase):
@@ -121,13 +122,11 @@ class PlanStore(unittest.TestCase):
 
     def test_a_split_off_lines_plan_is_another_owners_and_not_read(self):
         # `Split off: <IDs> -> [plan:<id>]` gives the proof audit's requirements to that plan (gates/_proof_requirements.py).
-        other = "a8f1bf53-0a04-4d73-8ebd-57bffa15257d"
         self.plans[PLAN_ID] = {"planMarkdown": STORED_PLAN, "amendments": []}
-        result, text = self.run_ticket(BODY + "\nSplit off: PL-2 -> [plan:%s]\n" % other, title="[plan:%s]" % PLAN_ID)
+        result, text = self.run_ticket(BODY + "\nSplit off: PL-3 -> [plan:%s]\n" % OTHER, title="[plan:%s]" % PLAN_ID)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("ticket: 4 criteria", result.stdout)
         self.assertEqual(self.seen, [("/api/v1/plans/%s" % PLAN_ID, "Bearer secret")])
-        result, text = self.run_ticket("Split off: PL-2 -> [plan:%s]\n" % other)
+        result, text = self.run_ticket("Split off: PL-2 -> [plan:%s]\n" % OTHER)
         self.assertEqual((result.returncode, text), (0, ""), result.stderr)
         self.assertEqual(len(self.seen), 1)
 

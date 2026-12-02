@@ -6,10 +6,12 @@ import re
 from _acceptance import (body_criteria as read_criteria, check_lines, declares_none, said, ticket_items, ticket_proofs,
                          DASH, PROOF_TOKEN, verdict)
 from _proof_table import cell
+from _ticket_proofs import ticket_split_off
 
 # A row's mark: the explorer's PASS or FAIL, a criterion it gave no single verdict, and a ticket criterion a test proves.
 MARKS = {"PASS": "\u2705", "FAIL": "\u274c", None: "\u26a0\ufe0f"}
 TESTED = "\U0001f9ea"
+SPLIT = "\u21aa\ufe0f"
 
 
 def review_criteria(criteria_text, verdict_text, ticket_text="", edits=None, retried=None):
@@ -22,6 +24,8 @@ def review_criteria(criteria_text, verdict_text, ticket_text="", edits=None, ret
         return lines or ["The pull request lists no acceptance criteria. Add a `## Acceptance criteria` list, or "
                          "`- None: <why>` when nothing on the site changes."]
     rows, sources = criterion_rows(wanted, criteria_text, verdict_text, retried)
+    rows += ["| %s | **%s** (from the ticket) · %s | Not walked: split to %s |" % (SPLIT, ids, cell(wording), cell(owner))
+             for ids, owner, wording in ticket_split_off(ticket_text)]
     features, feature_sources = feature_rows(verdict_text, edits)
     sources += feature_sources
     if sources:
