@@ -86,13 +86,15 @@ function numberLines(rects) {
 }
 
 // The whitespace-separated word of `text` around position `at`, and whether it is an identifier, not a quantity: longer
-// than 16 characters, or a letter before a digit (INV-2026-000123, a UUID, a commit hash, v2.3.1), which a narrow cell
-// set to `word-break: break-all` may break inside one of its digit runs. A unit after the digits (739ms, 12.5%) is a quantity.
+// than 16 characters, or a letter against a digit or joined to it by a hyphen or underscore (INV-2026-000123, a UUID, a
+// commit hash, v2.3.1), which a narrow cell set to `word-break: break-all` may break inside one of its digit runs. A
+// currency's letters stand apart from the digits by its symbol (CA$1,234.00, R$12), and a unit follows them (739ms,
+// 12.5%): both are quantities.
 function word(text, at) {
   const start = text.slice(0, at).search(/\S*$/), rest = text.slice(at).search(/\s|$/);
   return text.slice(start, at + rest);
 }
-const identifier = w => w.length > 16 || /[A-Za-z].*\d/.test(w);
+const identifier = w => w.length > 16 || /[A-Za-z][-_]?\d/.test(w);
 
 // Each number in text node `n` that takes more than one line, with how many it takes.
 function brokenNumbers(n) {

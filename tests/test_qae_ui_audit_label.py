@@ -21,9 +21,11 @@ VALUE = "font:600 26px sans-serif;line-height:1.1;"
 SPARK = '<svg width=88 height=24 viewBox="0 0 88 24"><path d="M0 12 88 4" stroke=#36c fill=none /></svg>'
 SCREENS = {
     # A badge with its padding on top, so its text sits 2px low; a tile whose count may break anywhere, squeezed by a
-    # sparkline that will not shrink below its 88px; a badge holding its icon above its text (wrapped-label's, not judged).
+    # sparkline that will not shrink below its 88px; a Canadian dollar amount, as en-US writes it, split mid-number;
+    # a badge holding its icon above its text (wrapped-label's, not judged).
     "bad": f"""<p><span style="{PILL}padding:4px 8px 0;line-height:1.4">1 fill</span></p>
 <div style="{TILE}"><div style="{ROW}"><span style="{VALUE}overflow-wrap:anywhere">739</span>{SPARK}</div></div>
+<div style="width:70px;font:20px sans-serif;overflow-wrap:anywhere">CA$1,234,567.00</div>
 <p style="width:60px"><span style="{PILL}display:inline-block;max-width:44px;padding:2px 8px"><svg width=10 height=10></svg> 12.5%</span></p>""",
     # The same badges centered by line-height normal and even padding (a descender, "p", hangs below the line a person
     # centers, and a lowercase "open" is judged by its font's cap height, not its shorter letters); the tile's count kept whole by break-word, its sparkline wrapping under it; a 24-digit tracking number
@@ -68,6 +70,7 @@ class LabelAndNumber(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         measured = json.loads(run.stdout.strip().splitlines()[-1])
         expected = ['broken-number: 739: the number "739" breaks across N lines',
+                    'broken-number: CA$1,234,567.00: the number "1,234,567.00" breaks across N lines',
                     "label-off-center: 1 fill: its label sits Npx low of the pill's middle",
                     'wrapped-label: 12.5%: its label "12.5%" takes N lines; a label this short belongs on one']
         self.assertEqual((measured["bad-375"], measured["bad-1280"]), (expected, expected))
