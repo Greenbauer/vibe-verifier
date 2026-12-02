@@ -154,7 +154,7 @@ class SplitOffInTheStep(unittest.TestCase):
                                        summary=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         summary = Path(self.work, "summary.md").read_text()
-        self.assertIn("None to walk: every criterion is split off.", summary)
+        self.assertIn("None to walk: every criterion of the ticket is split off to another owner (below).", summary)
         self.assertNotIn("TC1", summary)
         self.assertIn("- None: every criterion of the ticket is split off to another owner (below)\n", text)
         self.assertIn("ticket: 0 criteria", result.stdout)

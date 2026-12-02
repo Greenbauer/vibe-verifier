@@ -210,6 +210,16 @@ class PlanStore(unittest.TestCase):
         self.assertIn("amendment 1 replaces plan criterion 9, and the plan has 4", result.stderr)
         self.assertIsNone(text)
 
+    def test_a_plan_whose_every_criterion_is_retired_lists_none_and_is_refused(self):
+        # Nothing declares none or is split off, so the ticket is no `- None:`: its empty list stays a finding.
+        self.plans[PLAN_ID] = {"planMarkdown": STORED_PLAN, "amendments": [{"body": "Replaces plan criteria 1, 2, 3 and 4."}]}
+        result, text = self.run_ticket(BODY, title="[plan:%s]" % PLAN_ID)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.criteria(text), [])
+        write(self.work, {"pr-body.md": BODY})
+        read = runner("criteria", os.path.join(self.work, "pr-body.md"), "--ticket", os.path.join(self.work, "ticket.md"))
+        self.assertIn("lists no acceptance criteria", read.stdout)
+
     def test_a_plan_the_step_cannot_read_fails(self):
         self.plans[PLAN_ID] = {"planMarkdown": "# A plan\n\n## Background\n\n- an aside only\n", "amendments": []}
         other = "a8f1bf53-0a04-4d73-8ebd-57bffa15257d"
