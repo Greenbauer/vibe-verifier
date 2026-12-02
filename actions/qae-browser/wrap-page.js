@@ -69,8 +69,8 @@ function wrapRules(add) {
 
 // The broken-number rule: a number laid out on more than one line. A subscribed app's dashboard tile showed its count
 // of 739 transactions as "73" above "9" (2026-12-02): the value allowed a break anywhere (`overflow-wrap: anywhere`) and
-// a sparkline beside it took the room. Nothing a person reads as one quantity may break; a run of more than 16
-// characters is an identifier (a tracking or account number) that may have to break to fit a phone.
+// a sparkline beside it took the room. Nothing a person reads as one quantity may break; an identifier (a tracking or
+// account number, an order id) may have to break to fit a phone (`identifier` below).
 const NUMBER = /\d(?:[\d,.]*\d)?/g;
 
 // How many lines one run of text takes: its boxes are one font's, so a box starting more than half its height below the
@@ -85,11 +85,21 @@ function numberLines(rects) {
   return count;
 }
 
+// The whitespace-separated word of `text` around position `at`, and whether it is an identifier, not a quantity: longer
+// than 16 characters, or a letter before a digit (INV-2026-000123, a UUID, a commit hash, v2.3.1), which a narrow cell
+// set to `word-break: break-all` may break inside one of its digit runs. A unit after the digits (739ms, 12.5%) is a quantity.
+function word(text, at) {
+  const start = text.slice(0, at).search(/\S*$/), rest = text.slice(at).search(/\s|$/);
+  return text.slice(start, at + rest);
+}
+const identifier = w => w.length > 16 || /[A-Za-z].*\d/.test(w);
+
 // Each number in text node `n` that takes more than one line, with how many it takes.
 function brokenNumbers(n) {
   const out = [];
-  for (const m of n.textContent.matchAll(NUMBER)) {
-    if (m[0].length < 2 || m[0].length > 16) continue;
+  const text = n.textContent;
+  for (const m of text.matchAll(NUMBER)) {
+    if (m[0].length < 2 || identifier(word(text, m.index))) continue;
     const range = document.createRange();
     range.setStart(n, m.index);
     range.setEnd(n, m.index + m[0].length);
