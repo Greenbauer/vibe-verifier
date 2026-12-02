@@ -82,6 +82,15 @@ class SplitOff(unittest.TestCase):
         self.assertEqual(kept, ["One.", "Two.", "Same."])
         self.assertEqual(away, ["AM1-1 split to #12: Same."])
 
+    def test_an_item_of_a_replacing_amendment_that_matches_nothing_takes_no_other(self):
+        # The cut leaves `Out of scope:` items out, so the first item matches no requirement: it must not take A and B.
+        plan = "# T\n\n## Acceptance\n\n- One.\n- Two.\n"
+        listed = "Replaces plan criterion 1.\n\n**Acceptance criteria**\n\n- Out of scope: refunds\n- A\n- B\n"
+        kept, away = walk(plan, [listed], "Split off: AM1-3 -> #12\n")
+        lead = "Amendment 1, in place of plan criterion 1: "
+        self.assertEqual(kept, [lead + "Out of scope: refunds", lead + "A", "Two."])
+        self.assertEqual(away, ["AM1-3 split to #12: %sB" % lead])
+
     def test_a_plan_item_is_matched_by_its_line_never_by_like_wording(self):
         plan = "# T\n\nA one.\n\n## Acceptance criteria\n\n- A one.\n- B two <!-- n -->.\n"
         # PL-1 is the paragraph, which no Acceptance criterion walks: splitting it drops no criterion.

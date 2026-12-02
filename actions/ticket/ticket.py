@@ -146,14 +146,15 @@ def replaced(body):
 
 
 def amendment_items(number, body):
-    """An amendment's criteria: the items its marker introduces, else the whole amendment as one criterion."""
+    """(an amendment's criteria, whether it is walked whole): the items its marker introduces, else the whole
+    amendment as one criterion."""
     block = marked_block(body.splitlines())
     items = [text for _, text in indexed_list_items(block)] if block else []
-    return items or ["Amendment %d: %s" % (number, " ".join(body.split()))]
+    return (items, False) if items else (["Amendment %d: %s" % (number, " ".join(body.split()))], True)
 
 
 def read_amendments(plan, count):
-    """([(number, the plan criteria it names, its criteria)] of a plan's amendments, oldest first, {index of a plan
+    """([(number, the plan criteria it names, its criteria, whether it is walked whole)] of a plan's amendments, oldest first, {index of a plan
     criterion: the number of the newest amendment that replaces it}), for a plan with `count` criteria."""
     owners, amendments = {}, []
     for number, amendment in enumerate(plan.get("amendments") or [], 1):
@@ -166,7 +167,7 @@ def read_amendments(plan, count):
                 raise Unreadable("amendment %d replaces plan criterion %d, and the plan has %d" % (number, name, count))
             owners[name - 1] = number
         # The line alone retires the criteria it names: nothing stands in their place.
-        amendments.append((number, names, amendment_items(number, body) if body.strip() or not names else []))
+        amendments.append((number, names, *(amendment_items(number, body) if body.strip() or not names else ([], False))))
     return amendments, owners
 
 
@@ -180,7 +181,8 @@ def in_place(number, names, found, owners):
 
 
 def plan_items(plan_id, plan):
-    """A plan's criteria, each (the amendment it comes from or 0 for the plan, the plan's line or None, its wording):
+    """A plan's criteria, each (the amendment it comes from or 0 for the plan, the plan's line for the plan's own or
+    whether the amendment is walked whole, its wording):
     its Acceptance sections' items, each in place of the plan criteria an amendment replaces, then each other
     amendment's, oldest first."""
     items = plan_body_items(plan["planMarkdown"])
@@ -194,8 +196,9 @@ def plan_items(plan_id, plan):
             criteria.append((0, line, item))
         elif owner not in placed:
             placed.add(owner)
-            criteria += [(owner, None, text) for text in in_place(*amendments[owner - 1], owners)]
-    return criteria + [(number, None, text) for number, names, found in amendments if not names for text in found]
+            number, names, found, whole = amendments[owner - 1]
+            criteria += [(owner, whole, text) for text in in_place(number, names, found, owners)]
+    return criteria + [(number, whole, text) for number, names, found, whole in amendments if not names for text in found]
 
 
 def plan_criteria(body, title, endpoint, token):
