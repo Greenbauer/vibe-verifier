@@ -62,7 +62,7 @@ def print_criteria(args, text, ticket_text):
         print("ticket: %s" % problem)
     for item, _ in proven:
         print("%s proven by a test, not walked" % item)
-    for ids, owner in ticket_split_off(ticket_text):
+    for ids, owner, _ in ticket_split_off(ticket_text):
         print("%s split to %s, not walked" % (ids, owner))
     for item, wording in wanted:
         notes = annotations(wording)

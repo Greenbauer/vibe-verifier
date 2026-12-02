@@ -6,13 +6,14 @@ import re
 from _acceptance import ANCHOR_FORMS, PROOF_TOKEN, anchors_in, resolves, said, split_ticket, ticket_proofs
 from _contract import Finding, tracked_files
 
-SPLIT_OFF = re.compile(r"^- (?P<ids>[^:]+?) split to (?P<owner>\S+): ", re.MULTILINE)
+SPLIT_OFF = re.compile(r"^- (?P<ids>[^:]+?) split to (?P<owner>\S+): (?P<wording>.*)$", re.MULTILINE)
 
 
 def ticket_split_off(text):
-    """[(IDs, owner)] of the ticket file's `## Split off` section: requirements given to another owner, never walked."""
+    """[(IDs, owner, wording)] of the ticket file's `## Split off` section: requirements given to another owner, never
+    walked."""
     section = text.split("\n## Split off\n", 1)
-    return [(found.group("ids"), found.group("owner")) for found in SPLIT_OFF.finditer(section[1])] if section[1:] else []
+    return [found.group("ids", "owner", "wording") for found in SPLIT_OFF.finditer(section[1])] if section[1:] else []
 
 
 def proof_finding(item, carried, repo, tracked):

@@ -295,7 +295,7 @@ def check(args):
     criteria_text = read_input(args.criteria, "criteria")
     ticket_text = read_input(args.ticket, "ticket") if args.ticket else ""
     ticket, problem = ticket_items(ticket_text, args.ticket)
-    for ids, owner in ticket_split_off(ticket_text):
+    for ids, owner, _ in ticket_split_off(ticket_text):
         print("%s: %s split to %s, not graded here" % (GATE, ids, owner))
     reason = declares_none(criteria_text)
     proofs = proof_findings(GATE, ticket, criteria_text, args.repo)

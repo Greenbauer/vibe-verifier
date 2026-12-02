@@ -164,6 +164,16 @@ class PlanStore(unittest.TestCase):
         self.assertNotIn("## Split off", text)
         self.assertIn("- Amendment 2: Also show the currency code beside every total.", text)
 
+    def test_a_ticket_whose_every_criterion_is_split_off_declares_none(self):
+        self.plans[PLAN_ID] = {"planMarkdown": STORED_PLAN, "amendments": []}
+        result, text = self.run_ticket(BODY + "\nSplit off: PL-2, PL-3, PL-4, PL-6 -> #12\n", title="[plan:%s]" % PLAN_ID)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("- None: every criterion of the ticket is split off to another owner (below)\n", text)
+        self.assertIn("ticket: 0 criteria", result.stdout)
+        write(self.work, {"pr-body.md": BODY})
+        read = runner("criteria", os.path.join(self.work, "pr-body.md"), "--ticket", os.path.join(self.work, "ticket.md"))
+        self.assertEqual(read.stdout.splitlines()[0], "criteria: 1", read.stdout + read.stderr)
+
     def test_a_split_off_line_the_proof_audit_refuses_fails_here_too(self):
         self.plans[PLAN_ID] = {"planMarkdown": STORED_PLAN, "amendments": []}
         for line, says in (("Split off: PL-99 -> #12", "no plan this pull request names in the plan store defines PL-99"),

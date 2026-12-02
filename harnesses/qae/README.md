@@ -355,9 +355,9 @@ now reads the ticket by default, and the harness holds the pull request to its c
   step. A marker on a `Split off:` line names the plan that takes some of the proof audit's requirements, not this one, and
   is not read (a `Split off: ... -> ...` line, a list item or not). The requirements such a line gives away are
   not walked either: the step reads the line with the proof audit's own parser and rules, leaves out each criterion
-  whose wording is a split-off requirement's (an amendment walked whole only when every requirement it was cut into
-  is split off), and lists it under `## Split off` in the ticket file as `- <ID> split to <owner>: <wording>`, which
-  the job summary, `criteria` and `acceptance-verdict` print. A line the proof audit refuses fails the step. The store is read from its own
+  that walks a split-off requirement (an amendment walked whole and split off in part walks what it still holds,
+  one criterion per requirement; a ticket left with none declares `- None:`), and lists it under `## Split off` in the ticket file as `- <ID> split to <owner>: <wording>`, which
+  the job summary, `criteria`, `acceptance-verdict` and the QA review comment print. A line the proof audit refuses fails the step. The store is read from its own
   address: a redirect is not followed. Give the [proof audit](../proof-audit/README.md)'s plan and verify steps the same inputs
   and it grades the plan's whole wording, not only its Acceptance items.
 - A spec kept elsewhere needs its own step in place of the default (a declared custom), or one beside it
