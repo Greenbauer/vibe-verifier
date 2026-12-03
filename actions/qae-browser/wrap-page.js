@@ -67,4 +67,56 @@ function wrapRules(add) {
   }
 }
 
+// The broken-number rule: a number laid out on more than one line. A subscribed app's dashboard tile showed its count
+// of 739 transactions as "73" above "9" (2026-12-02): the value allowed a break anywhere (`overflow-wrap: anywhere`) and
+// a sparkline beside it took the room. Nothing a person reads as one quantity may break; an identifier (a tracking or
+// account number, an order id) may have to break to fit a phone (`identifier` below).
+const NUMBER = /\d(?:[\d,.]*\d)?/g;
+
+// How many lines one run of text takes: its boxes are one font's, so a box starting more than half its height below the
+// last starts a line. `lines` cannot tell: lines set tighter than the font's own height overlap (a 26px number at
+// line-height 1.1 draws each line's box 31px tall, 28.6px below the last, so two lines share 3px), and a label's
+// boxes of different sizes (a corner count over a button's text) overlap by little and are one line.
+function numberLines(rects) {
+  let count = 0, last = -Infinity;
+  for (const r of [...rects].sort((a, b) => a.top - b.top)) {
+    if (r.top > last + r.height / 2) { count++; last = r.top; }
+  }
+  return count;
+}
+
+// The whitespace-separated word of `text` around position `at`, and whether it is an identifier, not a quantity: longer
+// than 16 characters, or a letter against a digit or joined to it by a hyphen or underscore (INV-2026-000123, a UUID, a
+// commit hash, v2.3.1), which a narrow cell set to `word-break: break-all` may break inside one of its digit runs. A
+// currency's letters stand apart from the digits by its symbol (CA$1,234.00, R$12), and a unit follows them (739ms,
+// 12.5%): both are quantities.
+function word(text, at) {
+  const start = text.slice(0, at).search(/\S*$/), rest = text.slice(at).search(/\s|$/);
+  return text.slice(start, at + rest);
+}
+const identifier = w => w.length > 16 || /[A-Za-z][-_]?\d/.test(w);
+
+// Each number in text node `n` that takes more than one line, with how many it takes.
+function brokenNumbers(n) {
+  const out = [];
+  const text = n.textContent;
+  for (const m of text.matchAll(NUMBER)) {
+    if (m[0].length < 2 || identifier(word(text, m.index))) continue;
+    const range = document.createRange();
+    range.setStart(n, m.index);
+    range.setEnd(n, m.index + m[0].length);
+    const count = numberLines([...range.getClientRects()].filter(r => r.width > 0 && r.height > 0));
+    if (count > 1) out.push([m[0], count]);
+  }
+  return out;
+}
+
+function numberRules(add) {
+  for (const el of document.querySelectorAll("body *")) {
+    const texts = [...el.childNodes].filter(n => n.nodeType === 3 && /\d[\d,.]*\d/.test(n.textContent));
+    if (!texts.length || el.closest("svg") || hidden(el)) continue;
+    for (const [number, count] of texts.flatMap(brokenNumbers)) add("broken-number", el, `the number "${number}" breaks across ${count} lines`);
+  }
+}
+
 if (typeof module !== "undefined") module.exports = wrapRules;

@@ -29,7 +29,8 @@ function textInk(node, measure) {
   if (s.textTransform === "lowercase") text = text.toLowerCase();
   const m = measure.measureText(text);
   const baseline = (at.top + m.fontBoundingBoxAscent + at.bottom - m.fontBoundingBoxDescent) / 2;
-  return box(at.left - m.actualBoundingBoxLeft, baseline - m.actualBoundingBoxAscent, at.left + m.actualBoundingBoxRight, baseline + m.actualBoundingBoxDescent);
+  const ink = box(at.left - m.actualBoundingBoxLeft, baseline - m.actualBoundingBoxAscent, at.left + m.actualBoundingBoxRight, baseline + m.actualBoundingBoxDescent);
+  return { ...ink, baseline };
 }
 
 function svgInk(svg) {
@@ -121,6 +122,55 @@ function glyphRules(add) {
     const off = [[dx, "right", "left"], [dy, "low", "high"]].filter(([d]) => Math.abs(d) > GLYPH_TOL)
       .map(([d, plus, minus]) => `${Math.abs(d).toFixed(1)}px ${d > 0 ? plus : minus}`);
     add("glyph-off-center", el, `its mark sits ${off.join(" and ")} of the circle's middle`);
+  }
+}
+
+// The label-off-center rule: the text of a pill (a status badge, a count with a word, a pill-shaped button) more than
+// 1px above or below the pill's middle. A subscribed app's "1 fill" and "1 update" badges drew their text 1.3px high
+// in an 18.7px pill (2026-12-02): the badge centered its line box, and Chromium rounds a 10.5px Inter's ascent down and
+// descent up and puts the half-leading of line-height 1.4 below the text. The glyph rule judges only a mark of three
+// characters or fewer in a pill no wider than three times its height. The label is measured as a person reads it,
+// as its font's cap height standing on its baseline, whatever letters it holds: a lowercase "open" has no letter that
+// tall, and its x-height band sits about a pixel below a cap band a person reads as centered; a descender ("p" in
+// "update") hangs below the line a person centers.
+// `pill`, `lines`, `pieces`, `hidden` and `iconText` come from wrap-page.js, which ui-audit.js runs in the same script.
+function labelInk(el, measure) {
+  if (lines(pieces(el, true)) > 1) return null;   // text or an icon on a second line: wrapped-label's
+  let top = Infinity, baseline = null;
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (!n.textContent.trim()) continue;
+    for (let p = n.parentElement; p !== el; p = p.parentElement) if (boxed(p)) return null;   // a badge inside is judged on its own
+    if (hidden(n.parentElement) || iconText(n.parentElement)) continue;
+    const ink = textInk(n, measure);   // sets measure's font to this text's
+    top = Math.min(top, ink.baseline - measure.measureText("H").actualBoundingBoxAscent);
+    baseline = baseline === null ? ink.baseline : Math.max(baseline, ink.baseline);
+  }
+  return baseline === null ? null : { top, bottom: baseline };
+}
+
+// How far the label of pill `el` sits below (+) or above (-) its middle inside its borders, or null when it is no label
+// this rule judges.
+function labelOffset(el, r, measure) {
+  let ink = null;
+  try {
+    if (badge(el, r) && mark(el, measure)) return null;   // glyph-off-center's
+    ink = labelInk(el, measure);
+  } catch (e) { return null; }   // one odd element never costs the page's other findings
+  if (!ink) return null;
+  const s = getComputedStyle(el);
+  const cy = (r.top + r.bottom) / 2 + (parseFloat(s.borderTopWidth) - parseFloat(s.borderBottomWidth)) / 2;
+  return (ink.top + ink.bottom) / 2 - cy;
+}
+
+function labelRules(add) {
+  const measure = document.createElement("canvas").getContext("2d");
+  if (!measure) return;
+  for (const el of document.querySelectorAll("body *")) {
+    const r = el.getBoundingClientRect();   // size first: it is the cheap test, and most elements fail it
+    if (r.height < 10 || r.height > 64 || el.closest("svg") || !visible(el) || !pill(el, r)) continue;
+    const dy = labelOffset(el, r, measure);
+    if (dy !== null && Math.abs(dy) > GLYPH_TOL) add("label-off-center", el, `its label sits ${Math.abs(dy).toFixed(1)}px ${dy > 0 ? "low" : "high"} of the pill's middle`);
   }
 }
 

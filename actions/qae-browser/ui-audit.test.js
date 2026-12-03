@@ -204,10 +204,12 @@ test("the audit is self-contained: run as the page script on an empty page, it n
   assert.ok(hook.script.includes("function rowRules("));   // the row rules run in the same script
   assert.strictEqual(typeof require("./glyph-page.js"), "function");
   assert.ok(hook.script.includes("function glyphRules("));   // the badge rule runs in the same script
+  assert.ok(hook.script.includes("function labelRules("));   // and so does the pill label rule
   assert.strictEqual(typeof require("./name-page.js"), "function");
   assert.ok(hook.script.includes("function nameRules("));   // and so does the duplicate-name rule
   assert.strictEqual(typeof require("./wrap-page.js"), "function");
   assert.ok(hook.script.includes("function wrapRules("));   // and so does the wrapped-label rule
+  assert.ok(hook.script.includes("function numberRules("));   // and so does the broken-number rule
   assert.strictEqual(typeof require("./scroll-page.js"), "function");
   assert.ok(hook.script.includes("function scrollRules("));   // and so does the table-scroll rule
   assert.strictEqual(typeof require("./gutter-page.js"), "function");
