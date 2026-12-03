@@ -214,7 +214,6 @@ class Prompt(unittest.TestCase):
         result = runner("first-use-prompt", "--body", str(body), "--site", SITE, "--out", str(out))
         self.assertEqual((result.returncode, result.stdout.strip(), out.exists()), (0, "task: none", False))
 
-
     def test_the_walk_undoes_what_it_saved_before_it_goes_back(self):
         text = " ".join(prompt(TASK, SITE).split())
         undo = text.index("first take back what you saved")
@@ -223,6 +222,7 @@ class Prompt(unittest.TestCase):
         for said in ("log each Undo as a step like any other", "Undo only what you did", "offers no Undo for a change, "
                      "leave it", "An Undo that fails, or does not take back what it says, is a snag", "an Undo that failed"):
             self.assertIn(said, text)
+
 
 MENU = '<nav><a href="/customers">Customers</a></nav>'
 # The customer-access screens as first built: the customer card is headed Customers and has no breadcrumb. The fix gives it one.

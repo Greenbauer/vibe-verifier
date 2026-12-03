@@ -1,6 +1,6 @@
 # First-use walk
 
-`first-use-walk` fails a pull request whose site a person new to it could not use: a second QAE session, given only the task the body's `## First-use task` section states and the site, got stuck, could not get back to the page it started on, or tripped on something on the way. Before it goes back, the session undoes each change it saved that the site offers an Undo for (a notice's Undo, a change log's Undo), so a preview that writes to a shared sandbox is left as the walk found it; an Undo that fails is a snag. The criteria walk checks what the criteria say; this one checks what they never said ([harness](../../harnesses/first-use/README.md)).
+`first-use-walk` fails a pull request whose site a person new to it could not use: a second QAE session, given only the task the body's `## First-use task` section states and the site, got stuck, could not get back to the page it started on, or tripped on something on the way. Before it goes back, the session undoes each change it saved that the site offers an Undo for (a notice's Undo, a change log's Undo), so a preview that writes to a shared sandbox gets back every change the site can undo; an Undo that fails is a snag. The criteria walk checks what the criteria say; this one checks what they never said ([harness](../../harnesses/first-use/README.md)).
 
 ## Surfaces
 
