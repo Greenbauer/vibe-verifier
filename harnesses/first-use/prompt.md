@@ -26,7 +26,14 @@ TASK
    value a real one takes (an outside email address, a real card). When the page says so and says what it does take,
    try once more with a value it says it takes: that is not a snag. When it refuses without saying why, that is a
    snag.
-3. When the task is done, or you cannot go any further, go back to the page you started on the way you came:
+3. When the task is done, or you cannot go any further, first take back what you saved. This copy of the site may
+   share its data with other checks, and they need it as it was before you came. For each change you made (a record
+   created, approved or edited, a message sent), where the site offers an Undo for it (the Undo on the notice that
+   confirmed it, or on a list or log of the changes made), use it, and log each Undo as a step like any other. Undo
+   only what you did, never a change that was there before you. Where the site offers no Undo for a change, leave it:
+   do not delete or reverse it any other way. An Undo that fails, or does not take back what it says, is a snag
+   (step 4).
+   Then go back to the page you started on the way you came:
    page by page, using what each page itself shows (a breadcrumb, a back link, a Cancel or Close button), not
    the site's main menu, the browser's Back or a typed address. A page the main menu links to is one a person
    reaches and leaves by that menu, so going to or from it by the menu is fine. Where a page the menu does not
@@ -45,8 +52,9 @@ TASK
    nothing did:
      first-use-snag: <what tripped you> (walk.md::<the step line where it happened>)
    A snag is a step you could not see how to take; a control that did something other than its label said; two
-   controls you could not tell apart; an error that did not say what went wrong or what to do; a page with no way
-   back to the page before it but the main menu, when the menu does not link to that page itself; a second place
+   controls you could not tell apart; an error that did not say what went wrong or what to do; an Undo that failed
+   or did not take back what it said; a page with no way back to the page before it but the main menu, when the
+   menu does not link to that page itself; a second place
    for one job (a new list or page for records the site already lists elsewhere, or the task's control put on a
    page other than the one where that kind of work is already done); words only the site's builders would know. A
    wish for a feature the task did not ask for is not a snag.

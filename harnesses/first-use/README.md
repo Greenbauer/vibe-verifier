@@ -22,9 +22,10 @@ The first-use walk is that requester. A second Codex session is given only the t
    runs it in a workflow and says whether there is a task (`walk`).
 2. **Walk.** [`actions/qae-codex`](../../actions/qae-codex/action.yml) runs the prompt with `artifacts: qae-first-use`,
    on a QAE runner, after the site step has written `qae-inputs/site.md` for its sign-in. The session signs in, logs
-   step 1 as its `start:`, does the task using only what the pages show, then retraces its path to the start page by
-   what each page shows (a breadcrumb, a back link, Cancel), using the main menu only to reach or leave a page the
-   menu itself links to. It writes `walk.md` (one line and one screenshot per step) and `verdict.md`: one
+   step 1 as its `start:`, does the task using only what the pages show, undoes each change it saved that the site
+   offers an Undo for (a notice's Undo, a change log's Undo; a failed Undo is a snag), then retraces its path to the
+   start page by what each page shows (a breadcrumb, a back link, Cancel), using the main menu only to reach or
+   leave a page the menu itself links to. It writes `walk.md` (one line and one screenshot per step) and `verdict.md`: one
    `first-use: DONE|STUCK` line, one `first-use-back: DONE|STUCK` line, and a `first-use-snag:` line for each thing a
    person new to the site would trip on.
 3. **Judge.** The verify job puts the walk's artifact at `qae-artifacts/first-use/`, and the
@@ -95,5 +96,9 @@ the model reports the tool as not available and never calls it; `browser_navigat
   deterministically.
 - Whether a way back is the page's own or the main menu is the session's judgment, reported as a snag; the gate
   checks only that it got back, and how.
+- The walk leaves behind any change the site offers no Undo for. Previews often write to a shared sandbox (one app
+  writes to its ERP's sandbox account), so a task whose writes have no Undo can still empty the data the next
+  criteria walk needs. The undo step came after a subscribed app's walk approved 22 changes and left them
+  (2026-12-03). The gate does not check that the undo happened.
 - The task is written by the pull request's author. Quote the requester; a task reworded to match what was built
   walks only that.

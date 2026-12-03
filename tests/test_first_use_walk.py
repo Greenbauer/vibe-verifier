@@ -18,7 +18,7 @@ from pathlib import Path
 from helpers import gate, make_repo, png, runner
 from test_qae_console_pages import Explorer
 
-from _first_use import task  # noqa: E402  (gates/ is on the path once helpers is imported)
+from _first_use import prompt, task  # noqa: E402  (gates/ is on the path once helpers is imported)
 
 SITE = "http://localhost:3000"
 TASK = "Give someone at Acme access to the portal, then get back to the customer list."
@@ -214,6 +214,15 @@ class Prompt(unittest.TestCase):
         result = runner("first-use-prompt", "--body", str(body), "--site", SITE, "--out", str(out))
         self.assertEqual((result.returncode, result.stdout.strip(), out.exists()), (0, "task: none", False))
 
+
+    def test_the_walk_undoes_what_it_saved_before_it_goes_back(self):
+        text = " ".join(prompt(TASK, SITE).split())
+        undo = text.index("first take back what you saved")
+        self.assertLess(text.index("When the task is done"), undo)
+        self.assertLess(undo, text.index("Then go back to the page you started on"))
+        for said in ("log each Undo as a step like any other", "Undo only what you did", "offers no Undo for a change, "
+                     "leave it", "An Undo that fails, or does not take back what it says, is a snag", "an Undo that failed"):
+            self.assertIn(said, text)
 
 MENU = '<nav><a href="/customers">Customers</a></nav>'
 # The customer-access screens as first built: the customer card is headed Customers and has no breadcrumb. The fix gives it one.
