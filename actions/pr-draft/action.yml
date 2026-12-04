@@ -1,0 +1,42 @@
+name: Vibe Verifier pull request draft
+description: Say whether a pull request is a draft now, read from GitHub when the job runs, so a late event's stale draft flag cannot skip a ready pull request's jobs.
+inputs:
+  pull-request:
+    description: >-
+      The number of the pull request this run is about. Defaults to the event's, so a push, a schedule or
+      a dispatch names none and is not a draft.
+    default: ${{ github.event.pull_request.number }}
+  event-draft:
+    description: >-
+      The event's own draft flag. Used only to say so when GitHub's answer now differs from it; it never
+      decides.
+    default: ${{ github.event.pull_request.draft }}
+  repository:
+    description: The repository, owner/name.
+    default: ${{ github.repository }}
+  token:
+    description: A token that can read pull requests.
+    default: ${{ github.token }}
+outputs:
+  draft:
+    description: >-
+      `true` only when GitHub says the pull request is a draft now, else `false`. Skip a job only when this
+      is exactly `true`: a deciding job that failed or was skipped leaves it empty.
+    value: ${{ steps.draft.outputs.draft }}
+  reason:
+    description: Why, in one line.
+    value: ${{ steps.draft.outputs.reason }}
+runs:
+  using: composite
+  steps:
+    - name: Read the pull request's draft state
+      id: draft
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PR: ${{ inputs.pull-request }}
+        EVENT_DRAFT: ${{ inputs.event-draft }}
+        REPO: ${{ inputs.repository }}
+      run: |
+        set -euo pipefail
+        python3 "$GITHUB_ACTION_PATH/pr_draft.py" decide --repo="$REPO" --pr="$PR" --event-draft="$EVENT_DRAFT"

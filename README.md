@@ -275,6 +275,10 @@ Which pull requests may an agent merge without a human review? Each team answers
 
 A browser suite that tests a deployed preview is slow and queues, and a pull request that changes one file under `docs/` waits for it like any other. The optional [suite scope action](docs/suite-scope.md) decides, before the suite's job queues, whether a pull request's diff can change what the suite verifies, from one list of inert paths the repository keeps, and posts the suite's statuses as not applicable, with the reason, when it cannot. Every doubt runs the suite: a path the list does not hold, a file list GitHub cut short, a pull request into another branch, an event that is not about a pull request. The list is read on the default branch, so a pull request cannot widen it to skip its own suite.
 
+## Draft state
+
+A workflow that skips its slow jobs on a draft pull request usually reads the draft flag from the event, and GitHub can deliver an event minutes late. A push made while a pull request was a draft can then arrive after "ready for review" already ran the tests, skip them, and leave its skipped checks as the head's result. The optional [pull request draft action](docs/features/pr-draft.md) reads the draft state from GitHub when the job runs instead, in one small job the slow jobs' `if:` reads. Every doubt says "not a draft", so the jobs run.
+
 ## Self-hosted runner lanes
 
 The optional [runner-lane kit](lanes/README.md) runs each CI job in its own disposable Sysbox container on a Linux machine you own. A small listener keeps a GitHub runner scale set per kind of job and starts one container for each job GitHub assigns it; the container takes that one job and exits, and nothing it did survives into the next. The kit is the engine only: which machine, organization, GitHub App and repositories a lane serves is a host file in your own private repository, and a machine keeps both checkouts on their `main` by itself. No gate depends on it, and where a consumer's jobs run stays that consumer's `runs-on:` choice.
@@ -305,6 +309,7 @@ For multiple projects, see [subscribing in CI](docs/GATE-CONTRACT.md#subscribing
 - [Check names](docs/check-names.md): how every check is named (`Stage / What it proves`), and how to rename a repository's checks without blocking a merge.
 - [Comments](docs/comments.md): the rules every comment the catalog leaves on a pull request follows, and the hidden markers other jobs read.
 - [Suite scope](docs/suite-scope.md): skipping a slow suite for a pull request whose diff it cannot see, from one inert list, with every doubt running it.
+- [Pull request draft](docs/features/pr-draft.md): skipping jobs on a draft from the pull request's state when the job runs, not a late event's.
 - [Review harness](harnesses/review/README.md): revision-bound AI review and workflow receipts.
 - [QAE harness](harnesses/qae/README.md): browser exploration, artifacts, and deterministic acceptance verdicts.
 - [Proof audit](harnesses/proof-audit/README.md): model-graded requirement proof, held to the repository by a deterministic gate.
