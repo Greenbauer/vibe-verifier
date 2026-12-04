@@ -37,4 +37,5 @@ One file per feature of this catalog: its gates, its harnesses, its command-line
 | [Preview address](preview.md) | none: `actions/preview` is an action a workflow runs |
 | [Browser seats](browser-seats.md) | none: `actions/browser-seats` is an action a workflow runs |
 | [Suite scope](suite-scope.md) | none: `actions/suite-scope` is an action a workflow runs |
+| [Pull request draft](pr-draft.md) | none: `actions/pr-draft` is an action a workflow runs |
 | [Self-hosted runner lanes](runner-lanes.md) | none: `lanes/bin/*` are scripts a machine's operator and its timers run |
