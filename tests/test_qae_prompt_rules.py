@@ -191,8 +191,7 @@ class PageLeftToTheSite(unittest.TestCase):
         prompt = " ".join(Path(_qae_prompt.PROMPT).read_text().split())
         self.assertIn("Nor does a script change the page's own elements: never set textContent, innerHTML or outerHTML "
                       "on them, and never remove, replace or move them.", prompt)
-        self.assertIn("return it from the script, append an element of your own to document.body, or open the URL in "
-                      "a new tab.", prompt)
+        self.assertIn("return it from the script or append an element of your own to document.body.", prompt)
         thrown = ("NotFoundError: Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of "
                   "this node.")
         write(self.root, {"console-1.log": "[   349ms] %s\n    at http://localhost:3000/_next/static/chunks/main.js:1:2\n"

@@ -1831,4 +1831,4 @@ A script the explorer runs in the page must not change the page's own elements: 
 React owned, React's next update threw `NotFoundError: Failed to execute 'removeChild' on 'Node'`, and the run failed
 on that uncaught exception although no page of the site throws it. The gate judges that exception like any other, and
 nothing excuses it: the prompt tells the explorer instead to return what a script read, append an element of its own
-to `document.body`, or open the URL in a new tab.
+to `document.body`. Opening the URL in a new tab is no substitute: it sends a `GET` the page never makes.
