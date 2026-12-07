@@ -54,8 +54,8 @@ SCREENS = {
     # cell's, and a sticky header cell's over the next one in its row; a label in a positioned (relative) flex item runs
     # over the next item's, and so does one in a section cut by a clip path, one under a 3D layer hint, and the back
     # face of a turned flip card (its front, turned away, is not measured); labels in an absolutely placed box that a
-    # smaller box clips, which is not positioned and so does not clip it, and labels in a fixed box in a clipping,
-    # positioned one.
+    # smaller box clips, which is not positioned and so does not clip it (also with a plain box between them), and
+    # labels in a fixed box in a clipping, positioned one.
     "bad": f"""{bar(["Shipments", "Transactions", "Accounting"])}
 <table style="table-layout:fixed;width:200px;border-collapse:collapse;font:14px sans-serif"><tr>
 <td style="width:60px;padding:0;white-space:nowrap">Origin inland freight</td><td style="padding:0">Blocked</td></tr></table>
@@ -73,6 +73,8 @@ SCREENS = {
 <div style="margin-left:-120px;white-space:nowrap">Quoted to the buyer</div></div>
 <div style="position:relative;height:40px;font:14px sans-serif"><div style="overflow:hidden;width:20px;height:20px">
 <div style="{PLACED}"><span style="width:60px;white-space:nowrap">Pickup window</span><span style="width:60px">Late</span></div></div></div>
+<div style="position:relative;height:40px;font:14px sans-serif"><div style="overflow:hidden;width:20px;height:20px"><div>
+<div style="{PLACED}"><span style="width:60px;white-space:nowrap">Gate-in window</span><span style="width:60px">Open</span></div></div></div></div>
 <div style="position:relative;overflow:hidden;width:20px;height:20px;font:14px sans-serif">
 <div style="{PLACED};position:fixed;top:300px"><span style="width:60px;white-space:nowrap">Customs hold</span><span style="width:60px">Clear</span></div></div>""",
     # The same bar with labels cut to an ellipsis; a fixed header and an open menu, each filled, over the page's text;
@@ -83,7 +85,7 @@ SCREENS = {
     # ligature, wider than its 24px box until the font loads, beside its button's label; two flip cards, each face's
     # text over the other's, one showing its front and one turned to show its back; a flat list's sticky headings,
     # scrolled to its end so they pile up at its top; labels that collide in an absolutely placed box, cut away by the
-    # positioned box that clips it.
+    # positioned box that clips it, and in a placed and a fixed box cut away by a card lifted with a transform.
     "good": f"""{bar(["Shipments", "Transactions", "Accounting"], FIT)}
 <header style="position:fixed;top:0;left:0;right:0;height:48px;padding:16px 8px;box-sizing:border-box;background:#fff;font:14px sans-serif">Shipments header</header>
 <p style="font:14px sans-serif;margin:16px 8px">Text the header covers</p>
@@ -106,7 +108,11 @@ SCREENS = {
         f'<div style="{FACE}">Front: Ocean freight</div><div style="{FACE};transform:rotateY(180deg)">Back: Rates from $1,200</div></div></div>'
         for turn in ["none", "rotateY(180deg)"]) + "</div>" + CONTACTS + f"""
 <div style="position:relative;overflow:hidden;width:20px;height:20px;font:14px sans-serif">
-<div style="{PLACED}"><span style="width:60px;white-space:nowrap">Dropoff window</span><span style="width:60px">Early</span></div></div>""",
+<div style="{PLACED}"><span style="width:60px;white-space:nowrap">Dropoff window</span><span style="width:60px">Early</span></div></div>
+<div style="transform:translateY(-2px);overflow:hidden;width:20px;height:20px;font:14px sans-serif">
+<div style="{PLACED}"><span style="width:60px;white-space:nowrap">Release window</span><span style="width:60px">Held</span></div></div>
+<div style="transform:translateY(-2px);overflow:hidden;width:20px;height:20px;font:14px sans-serif">
+<div style="{PLACED};position:fixed"><span style="width:60px;white-space:nowrap">Arrival window</span><span style="width:60px">Due</span></div></div>""",
 }
 
 MEASURE = r"""
@@ -144,6 +150,7 @@ class TextOverlap(unittest.TestCase):
                     "text-overlap: Carrier invoice / Paid",
                     "text-overlap: Customs hold / Clear",
                     "text-overlap: Destination port / Status",
+                    "text-overlap: Gate-in window / Open",
                     "text-overlap: Origin inland freight / Blocked",
                     "text-overlap: Pickup window / Late",
                     "text-overlap: Quote request / Lanes",

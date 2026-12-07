@@ -59,12 +59,26 @@ function clipTo(box, n, s) {
   }
 }
 
-// Which boxes further out still clip the text once it is inside a box placed by `position`: "flow" every one,
-// "absolute" only a positioned one (the box it is placed in), "fixed" none.
-function escaping(escape, position) {
-  if (position === "fixed" || escape === "fixed") return "fixed";
-  if (position === "absolute") return "absolute";
-  return position === "static" ? escape : "flow";
+// Whether a box (style `s`) holds fixed boxes inside it, as it holds absolutely placed ones: a transform (a card's
+// hover lift), perspective, filter, containment, or the promise of one of them.
+function holdsFixed(s) {
+  return s.transform !== "none" || s.perspective !== "none" || s.filter !== "none" || /paint|layout|strict|content/.test(s.contain)
+    || /transform|perspective|filter/.test(s.willChange);
+}
+
+// Whether a box (style `s`) clips text that reached it as `escape` says: "flow", text in the flow, which every box
+// clips; "absolute", text in an absolutely placed box, which only the box it is placed in clips (positioned, or holding
+// fixed boxes); "fixed", text in a fixed box, which only a box holding fixed boxes clips.
+function clips(escape, s) {
+  return escape === "flow" || holdsFixed(s) || (escape === "absolute" && s.position !== "static");
+}
+
+// How the text reaches the boxes further out once past this one: a box that does not clip it is skipped; one that does
+// passes it on as its own placement says.
+function escaping(escape, s) {
+  if (!clips(escape, s)) return escape;
+  if (s.position === "fixed") return "fixed";
+  return s.position === "absolute" ? "absolute" : "flow";
 }
 
 // The layer `n` starts, if any: a fixed or absolutely placed box, or the sticky boxes of the row `n` sticks in, one
@@ -93,9 +107,9 @@ function textPlace(el, run) {
     opacity *= parseFloat(s.opacity);
     seen = opacity >= 0.05 && !hides(n, s);
     paintsText = paintsText || s.backgroundClip === "text" || s.webkitBackgroundClip === "text";
-    if (escape === "flow" || (escape === "absolute" && s.position !== "static")) clipTo(box, n, s);
+    if (clips(escape, s)) clipTo(box, n, s);
     if (layer === undefined) layer = layerOf(n, s, run.rows);
-    escape = escaping(escape, s.position);
+    escape = escaping(escape, s);
   }
   const where = seen && inked(el, paintsText) ? { box, layer: layer || null } : null;
   run.places.set(el, where);
