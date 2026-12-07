@@ -48,6 +48,7 @@ Add a line to the QAE manifest (`.vibe-verifier-qae`), after `qae-artifacts`:
 - `actions/qae-browser/contrast.test.js::a dark-mode finding names its theme, under the explorer's page, and one with the light colours is not repeated`
 - `actions/qae-browser/contrast.test.js::the dark window is opened once per page, and a page with no second context is left alone`
 - `actions/qae-browser/contrast.test.js::the dark window's findings are filed under the explorer's page, and a window sent elsewhere writes none`
+- `actions/qae-browser/contrast.test.js::with no fixed window the dark window sizes itself at 1280 but labels as the tab does, so a label faint in both is written once`
 - `tests/test_ui_audit.py::test_a_measured_defect_fails_and_names_the_page_width_rule_and_element`
 - `tests/test_ui_audit.py::test_rows_of_one_table_are_one_finding_with_a_count`
 - `tests/test_ui_audit.py::test_a_defect_on_a_screen_the_base_already_had_is_listed_and_does_not_block`

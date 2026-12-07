@@ -73,7 +73,7 @@ function darkBrowser(landed, found) {
   return { newContext: async options => ({ options, route: async () => {}, routeWebSocket: async () => {}, newPage: async () => window,
     close: async () => {} }) };
 }
-const explorerOn = (url, browser) => ({ url: () => url, viewportSize: () => ({ width: 1280 }),
+const explorerOn = (url, browser, viewport = { width: 1280 }) => ({ url: () => url, viewportSize: () => viewport,
   context: () => ({ browser: () => browser, storageState: async () => ({ cookies: [], origins: [] }) }) });
 
 test("the dark window's findings are filed under the explorer's page, and a window sent elsewhere writes none", async () => {
@@ -85,6 +85,18 @@ test("the dark window's findings are filed under the explorer's page, and a wind
     line => written.push(line), new Set(), new Set());
   assert.deepStrictEqual(written.map(line => [line.page, line.theme, line.detail]),
     [["https://site.test/app", "dark", "dark mode: 1.29:1, #fdc975 text on #eff471; needs 4.5:1"]]);
+});
+
+test("with no fixed window the dark window sizes itself at 1280 but labels as the tab does, so a label faint in both is written once", async () => {
+  const label = faint("p", "4.34:1, #6b7370 text on #f4f2ea; needs 4.5:1"), written = [], seen = new Set();
+  const tab = { ...page("https://site.test/s", [[label]]), viewportSize: () => null };
+  await contrast.recordContrast(tab, line => written.push(line), seen);
+  const browser = darkBrowser("https://site.test/s", [label]), opened = [];
+  const newContext = browser.newContext;
+  browser.newContext = async options => { opened.push(options.viewport.width); return newContext(options); };
+  await contrast.recordDark(explorerOn("https://site.test/s", browser, null), line => written.push(line), seen, new Set());
+  assert.deepStrictEqual(opened, [1280]);
+  assert.deepStrictEqual(written.map(line => [line.width, line.theme]), [[null, undefined]]);
 });
 
 test("a measure the page's navigation interrupts writes nothing and does not throw", async () => {

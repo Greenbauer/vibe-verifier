@@ -39,15 +39,15 @@ function axe() {
   return axeSource;
 }
 
-// Measures the page and hands each low-contrast finding not written before to `write`, labelled with `where` (the
-// explorer's page, for a window of the hook's own) and, for that window, its theme. Never the explorer's problem: a
+// Measures the page and hands each low-contrast finding not written before to `write`, labelled with `where` and `width`
+// (the explorer's page and width, for a window of the hook's own, even a width of null) and, for that window, its theme. Never the explorer's problem: a
 // page that navigates mid-measure, or that axe-core cannot run on, is measured at the next chance.
 async function recordContrast(page, write, written, { where, width, theme } = {}) {
   try {
     const { pageOf } = require("./ui-audit.js");
     const at = pageOf(page.url());
     where = where || at;
-    width = width || (page.viewportSize() || {}).width || null;
+    if (width === undefined) width = (page.viewportSize() || {}).width || null;
     if (!(await page.evaluate(probe))) await page.evaluate(axe());
     const found = await page.evaluate(script);
     if (pageOf(page.url()) !== at) return;
@@ -72,12 +72,15 @@ async function recordDark(page, write, written, measured) {
   let context;
   try {
     const { pageOf } = require("./ui-audit.js");
-    const url = page.url(), where = pageOf(url), width = (page.viewportSize() || {}).width || 1280;
+    // The explorer's width labels the findings, as its tab's measure labels them (null with no fixed window); 1280 only
+    // sizes the window then.
+    const url = page.url(), where = pageOf(url), width = (page.viewportSize() || {}).width || null;
     const browser = page.context().browser();
     if (measured.has(where) || !browser || !/^(https?|file):/.test(url)) return;
     measured.add(where);
     const { readOnlyContext } = require("./modal-dismiss.js");
-    context = await readOnlyContext(browser, { viewport: { width, height: 900 }, colorScheme: "dark", storageState: await page.context().storageState() });
+    context = await readOnlyContext(browser, { viewport: { width: width || 1280, height: 900 }, colorScheme: "dark",
+      storageState: await page.context().storageState() });
     const dark = await context.newPage();
     await dark.goto(url, { waitUntil: "load", timeout: 20000 });
     await dark.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});   // text its data fills late
