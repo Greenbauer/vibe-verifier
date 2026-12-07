@@ -29,7 +29,12 @@ If qae-inputs/site.md exists, read it before anything else. This repository's wo
    save a failed step's records before its retry (below). A script you run in the page (browser_evaluate,
    browser_run_code) reads what the page already has: never import() or fetch() a path the page does not
    request itself, such as a guessed source module or chunk; a build serves its own file names, and a 404
-   to a path you made up is noise in the run's record.
+   to a path you made up is noise in the run's record. Nor does a script change the page's own elements:
+   never set textContent, innerHTML or outerHTML on them, and never remove, replace or move them. The
+   site's code owns those elements, and its next update throws on the ones you changed (on a React page,
+   "NotFoundError: Failed to execute 'removeChild' on 'Node'"), an uncaught exception that fails the run.
+   To show what a script read, such as an API's answer, return it from the script, append an element of
+   your own to document.body, or open the URL in a new tab.
    A criterion may carry annotations in square brackets, and a gate checks its step log for them:
    - [ref: <key>] names a design reference, qae-inputs/references/<key>.png, which this repository's
      workflow supplied; qae-inputs/references.md lists each with its width. Open the image and reach the

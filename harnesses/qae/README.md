@@ -1822,3 +1822,13 @@ what arrived while it ran, which may be the page's own. A page that sends the sa
 console line, or one more request in the record than the script logged, withdraws the excuse. What the gate cannot
 read is a script that names a URL without requesting it (a branch it did not take) while the page sent that very
 request as the script ran.
+
+### A script that rewrote the page
+
+A script the explorer runs in the page must not change the page's own elements: no `textContent`, `innerHTML` or
+`outerHTML` set on them, and none removed, replaced or moved. On a consumer's run of 2026-12-05 the explorer sent a
+`PUT` from a script, then set `textContent` on the app's `<main>` to show the 403 it got back. That deleted the nodes
+React owned, React's next update threw `NotFoundError: Failed to execute 'removeChild' on 'Node'`, and the run failed
+on that uncaught exception although no page of the site throws it. The gate judges that exception like any other, and
+nothing excuses it: the prompt tells the explorer instead to return what a script read, append an element of its own
+to `document.body`, or open the URL in a new tab.
