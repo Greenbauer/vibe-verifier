@@ -43,6 +43,7 @@
 //                         line (wrap-page.js); a pill's icon above its text counts, a button's does not
 //     broken-number       a number of 2 to 16 characters (digits with their commas and points) laid out on
 //                         more than one line, "73" above "9" (wrap-page.js); a word longer than 16 characters, or with a letter against a digit (INV-2026), is an identifier
+//     text-overlap        text printed over the text beside it in one layer (overlap-page.js says what a layer is)
 //     table-scroll        a table that scrolls sideways while a box around it, within the page's main region,
 //                         has room beside it for all of it (scroll-page.js)
 //     table-sliver        a table that scrolls sideways by more than 8px and at most 24px, too little to hide a column,
@@ -296,6 +297,7 @@ function audit() {
   nameRules(add);
   wrapRules(add);
   numberRules(add);
+  overlapRules(add);
   scrollRules(add);
   gutterRules(add);
   insetRules(add);
