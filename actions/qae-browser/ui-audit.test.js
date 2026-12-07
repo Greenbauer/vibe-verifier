@@ -12,7 +12,8 @@ const finding = (rule, at, detail = "d") => ({ rule, at, text: "Open", detail })
 
 // A tab showing `url` whose audit returns each of `answers` in turn (an Error is a measure the
 // tab's navigation interrupted), and whose copy finder returns each of `copies`; `fire` runs its
-// listeners, `lines` and `copy` read back the two records. Its window holds no control with only an icon.
+// listeners, `lines` and `copy` read back the two records. Its window holds no control with only an icon, and no
+// text too faint to read (axe-core counts as already on the page).
 function tab(url, answers, width = 1280, copies = []) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vv-ui-audit-"));
   const listeners = {}, bindings = {};
@@ -24,7 +25,8 @@ function tab(url, answers, width = 1280, copies = []) {
     exposeBinding: async (name, fn) => { bindings[name] = fn; },
     addInitScript: async () => {},
     evaluate: async script => {
-      if (script === hook.iconScript || script === require("./modal-dismiss.js").openScript) return [];
+      const contrast = require("./contrast.js");
+      if ([hook.iconScript, require("./modal-dismiss.js").openScript, contrast.script, contrast.probe].includes(script)) return [];
       const answer = (script === hook.copyScript ? copies : answers).shift() || [];
       if (answer instanceof Error) throw answer;
       return answer;
@@ -224,13 +226,17 @@ test("the audit is self-contained: run as the page script on an empty page, it n
   // The controls icon-off-center screenshots are found by a script of the same files.
   assert.strictEqual(typeof require("./icon-page.js"), "function");
   assert.ok(hook.iconScript.includes("function iconControls("));
+  assert.strictEqual(typeof require("./contrast-page.js"), "function");
+  assert.ok(require("./contrast.js").script.includes("function contrastFindings("));   // with cssPath and shown beside it
+  assert.ok(require("./contrast.js").script.includes("function cssPath("));
   assert.strictEqual(JSON.stringify(vm.runInNewContext(hook.iconScript, { document: page, getComputedStyle: () => ({}) })), "[]");
 });
 
 test("the rule files run as one script, so no two declare the same top-level name", () => {
   // A second `function lines` in gutter-page.js would have replaced wrap-page.js's, silently breaking wrapped-label.
-  // modal-page.js runs beside ui-audit-page.js and name-page.js (modal-dismiss.js), and is held to every file's names.
-  const files = ["ui-audit-page.js", "row-page.js", "glyph-page.js", "name-page.js", "wrap-page.js", "overlap-page.js", "scroll-page.js", "gutter-page.js", "inset-page.js", "field-page.js", "icon-page.js", "modal-page.js"];
+  // modal-page.js runs beside ui-audit-page.js and name-page.js (modal-dismiss.js), and contrast-page.js beside
+  // ui-audit-page.js (contrast.js); both are held to every file's names.
+  const files = ["ui-audit-page.js", "row-page.js", "glyph-page.js", "name-page.js", "wrap-page.js", "overlap-page.js", "scroll-page.js", "gutter-page.js", "inset-page.js", "field-page.js", "icon-page.js", "modal-page.js", "contrast-page.js"];
   const seen = new Map();
   for (const file of files) {
     for (const [, name] of fs.readFileSync(path.join(__dirname, file), "utf8").matchAll(/^(?:function|const|let)\s+([A-Za-z_$][\w$]*)/gm)) {
@@ -238,7 +244,7 @@ test("the rule files run as one script, so no two declare the same top-level nam
       seen.set(name, file);
     }
   }
-  assert.ok(files.slice(0, -1).every(file => hook.script.includes(fs.readFileSync(path.join(__dirname, file), "utf8"))));
+  assert.ok(files.slice(0, -2).every(file => hook.script.includes(fs.readFileSync(path.join(__dirname, file), "utf8"))));
 });
 
 test("the shell form refuses no URL or a width that is not a number", () => {

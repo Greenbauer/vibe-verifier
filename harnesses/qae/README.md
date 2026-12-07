@@ -502,7 +502,10 @@ qae-artifacts line of `.vibe-verifier-qae`.
 
 **Themes**: when `qae-inputs/site.md` says the site has more than one theme (light and dark), the
 explorer checks each end state in every theme. No gate checks it: which theme a screenshot shows is
-not readable from its header.
+not readable from its header. The layout hook also measures text contrast once per page in a window of its own with
+the system set to dark ([low-contrast](../../docs/features/ui-audit.md)): a site that picks its theme from that setting
+shows its dark theme there whether or not the explorer switches. A dark theme only a toggle turns on is not measured
+there.
 
 **Beyond the criteria**, on each criterion's screen, the explorer also uses every action control the
 criterion touches through to its end state (a save that is saved, not a button that is only shown),

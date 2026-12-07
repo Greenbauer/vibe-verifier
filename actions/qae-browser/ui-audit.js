@@ -16,6 +16,8 @@
 //
 //     {"page": "...", "width": 1280, "kind": "sentence", "text": "...", "at": "<CSS path>"}
 //
+// Text too faint to read (low-contrast) is contrast.js's: at the same moments, and once per page in dark mode.
+//
 // An icon or spinner off its control's middle (icon-off-center) shows only in pixels: a CSS-drawn mark or a spinner
 // tilted in 3D draws its ink away from the boxes the DOM reports. So at each measure the hook also screenshots up to
 // ICONS controls in the window whose only content is one mark (icon-page.js finds them), three frames FRAME_GAP ms
@@ -57,6 +59,7 @@ const script = `(() => {\n${rules}\nreturn audit();\n})()`;
 const iconScript = `(() => {\n${rules}\nreturn iconControls();\n})()`;
 const { decodePng, inkOffset, offCenter } = require("./ink.js");
 const modal = require("./modal-dismiss.js");
+const { recordContrast, recordDark, useToolchain } = require("./contrast.js");
 // The copy record's finder, with the audit's helpers it uses (visible, cssPath) in the same closure.
 const copyScript = `(() => {\n${read("ui-audit-page.js")}\n${read("copy-page.js")}\nreturn copyBlocks();\n})()`;
 
@@ -234,14 +237,15 @@ async function setUp(page) {
   fs.appendFileSync(copyFile, "");
   const write = line => fs.appendFileSync(file, JSON.stringify(line) + "\n");
   const writeCopy = line => fs.appendFileSync(copyFile, JSON.stringify(line) + "\n");
-  const written = new Set(), copied = new Set(), measuredWide = new Set(), sampled = new Set();
+  const written = new Set(), copied = new Set(), measuredWide = new Set(), measuredDark = new Set(), sampled = new Set();
   const modals = { pending: [], pages: new Map(), busy: false };
   let timer;
   const soon = ms => {
     clearTimeout(timer);
-    timer = setTimeout(() => record(page, write, written).then(() => recordIcons(page, write, written, sampled))
-      .then(() => recordCopy(page, writeCopy, copied)).then(() => recordWide(page, write, written, measuredWide))
-      .then(() => recordModals(page, write, written, modals)), ms);
+    timer = setTimeout(() => record(page, write, written).then(() => recordContrast(page, write, written))
+      .then(() => recordIcons(page, write, written, sampled))
+      .then(() => recordCopy(page, writeCopy, copied)).then(() => recordModals(page, write, written, modals))
+      .then(() => recordDark(page, write, written, measuredDark)).then(() => recordWide(page, write, written, measuredWide)), ms);
   };
   // The other widths the run asks for, captured after each of the explorer's screenshots (widths.js).
   require("./widths.js").install(page, dir, measured => record(measured, write, written));
@@ -308,6 +312,7 @@ async function main(argv) {
   const catalog = path.join(__dirname, "..", "..");
   const tools = require("child_process").execFileSync("python3", [path.join(catalog, "bin", "vibe-verifier"), "tool", "qae-browser"], { encoding: "utf8" }).trim();
   const { chromium } = require(require.resolve("playwright", { paths: [tools] }));
+  useToolchain(tools);
   const browser = await chromium.launch(channel ? { channel } : {});
   let count = 0, status = 0;
   const copied = new Set();
@@ -331,6 +336,8 @@ async function main(argv) {
         };
         const written = new Set();
         await record(page, print, written);
+        await recordContrast(page, print, written);
+        await recordDark(page, print, written, new Set());
         await recordIcons(page, print, written, new Set(), Infinity);
         await recordModals(page, print, written, { pending: [], pages: new Map(), busy: false });
         if (copy) await recordCopy(page, line => fs.appendFileSync(copy, JSON.stringify(line) + "\n"), copied);

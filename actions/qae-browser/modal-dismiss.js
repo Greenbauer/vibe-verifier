@@ -94,13 +94,26 @@ async function open(page, run) {
   return appear(page, 0, run);
 }
 
-// One half: in a new window of the hook's own, opens the modal, hands it to `act`, and returns {modal, stays}, or null
-// when no modal opened, it holds edited input, or `act` found nothing to do.
-async function half(run, act) {
-  const context = await run.browser.newContext({ viewport: run.viewport, storageState: run.storage, serviceWorkers: "block" });
+// A window of the hook's own that can only read (the header says why): a new browser context with `options` (the
+// explorer's window size and storage state), whose requests other than GET and HEAD are aborted, with service workers
+// blocked and no websocket reaching the server. contrast.js's dark window is one too.
+async function readOnlyContext(browser, options) {
+  const context = await browser.newContext({ ...options, serviceWorkers: "block" });
   try {
     await context.route("**/*", route => (READ.test(route.request().method()) ? route.continue() : route.abort()));
     await context.routeWebSocket(/.*/, () => {});   // never connected to the server
+  } catch (error) {
+    await context.close().catch(() => {});
+    throw error;
+  }
+  return context;
+}
+
+// One half: in a new window of the hook's own, opens the modal, hands it to `act`, and returns {modal, stays}, or null
+// when no modal opened, it holds edited input, or `act` found nothing to do.
+async function half(run, act) {
+  const context = await readOnlyContext(run.browser, { viewport: run.viewport, storageState: run.storage });
+  try {
     const page = await context.newPage();
     const modal = await open(page, run);
     if (!modal || modal.edited || !(await act(page, modal))) return null;
@@ -132,4 +145,4 @@ async function replay(page, url, opener, loadJudged) {
   return { at: escape.modal.at, text: escape.modal.name, detail: `${detail} (${how})` };
 }
 
-module.exports = { anyOpen, replay, openScript, watchScript };
+module.exports = { anyOpen, replay, readOnlyContext, openScript, watchScript };

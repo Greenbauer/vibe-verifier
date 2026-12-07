@@ -89,6 +89,18 @@ class Gate(unittest.TestCase):
         result = self.run_gate([line("touching"), line("touching", width=375)])
         self.assertEqual(result.stdout.count("touching on"), 2, result.stdout)
 
+    def test_a_dark_mode_contrast_finding_is_its_own_finding_beside_the_same_elements_light_one(self):
+        # A subscribed app's status band chip (2026-12-07): faint on its light card, unreadable on the dark theme's lime.
+        light = line("low-contrast", "main > div > span", text="Activate", other=None,
+                     detail="4.34:1, #6b7370 text on #f4f2ea; needs 4.5:1")
+        dark = line("low-contrast", "main > div > span", text="Activate", other=None, theme="dark",
+                    detail="dark mode: 1.29:1, #fdc975 text on #eff471; needs 4.5:1")
+        result = self.run_gate([light, dark])
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.count("low-contrast on"), 2, result.stdout)
+        self.assertIn("low-contrast on https://site.test/quotes at 1280px: Activate: dark mode: 1.29:1, #fdc975 text on "
+                      "#eff471; needs 4.5:1 (main > div > span)", result.stdout)
+
     def test_a_page_off_the_declared_site_is_not_judged(self):
         record = [line("edge", page="https://docs.other.test/help"), line("edge", page="https://site.test.other.test/")]
         result = self.run_gate(record, "--site", "https://site.test")
@@ -139,7 +151,8 @@ class Gate(unittest.TestCase):
 
     def test_the_hooks_node_tests_pass(self):
         result = subprocess.run(["node", "--test", "--test-reporter=tap", str(HOOK.with_suffix(".test.js")),
-                                 str(HOOK.parent / "ink.test.js"), str(HOOK.parent / "modal-dismiss.test.js")],
+                                 str(HOOK.parent / "ink.test.js"), str(HOOK.parent / "modal-dismiss.test.js"),
+                                 str(HOOK.parent / "contrast.test.js")],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertRegex(result.stdout, r"(?m)^# pass [1-9]")
