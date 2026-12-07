@@ -42,6 +42,9 @@ ORDERS = "".join(f"<div>Order 10{i:02}: freight from Shanghai to Long Beach</div
 BARE = "padding:0;border:0;background:none;font:inherit"   # a sheet's footer button, on the rows' 20px lines
 FACE = "grid-area:1/1;backface-visibility:hidden;background:#fff"   # one face of a flip card
 PLACED = "position:absolute;top:0;left:0;display:flex;width:200px"   # a box of two labels, placed
+# Styles that make a plain box hold the boxes placed in it (Tailwind 4's translate-*, scale-* and backdrop-blur among them).
+HOLDS = ["translate:0 -2px", "scale:1.02", "backdrop-filter:blur(4px)", "filter:blur(0)", "perspective:600px",
+         "transform-style:preserve-3d", "content-visibility:auto", "contain:paint", "will-change:translate"]
 HEADING = "position:sticky;top:0;background:#eee"
 CONTACTS = ('<ul id=contacts style="height:100px;overflow:auto;margin:0;padding:0;list-style:none;font:14px/20px sans-serif">'
             + "".join(f'<li style="{HEADING}">{letter}</li>' + "".join(f"<li>{letter}{name}</li>" for name in ["dams", "llen", "rnold"])
@@ -85,7 +88,8 @@ SCREENS = {
     # ligature, wider than its 24px box until the font loads, beside its button's label; two flip cards, each face's
     # text over the other's, one showing its front and one turned to show its back; a flat list's sticky headings,
     # scrolled to its end so they pile up at its top; labels that collide in an absolutely placed box, cut away by the
-    # positioned box that clips it, and in a placed and a fixed box cut away by a card lifted with a transform.
+    # positioned box that clips it, in a placed and a fixed box cut away by a card lifted with a transform, and in a
+    # placed box cut away by each other style that makes a plain box hold it.
     "good": f"""{bar(["Shipments", "Transactions", "Accounting"], FIT)}
 <header style="position:fixed;top:0;left:0;right:0;height:48px;padding:16px 8px;box-sizing:border-box;background:#fff;font:14px sans-serif">Shipments header</header>
 <p style="font:14px sans-serif;margin:16px 8px">Text the header covers</p>
@@ -112,7 +116,11 @@ SCREENS = {
 <div style="transform:translateY(-2px);overflow:hidden;width:20px;height:20px;font:14px sans-serif">
 <div style="{PLACED}"><span style="width:60px;white-space:nowrap">Release window</span><span style="width:60px">Held</span></div></div>
 <div style="transform:translateY(-2px);overflow:hidden;width:20px;height:20px;font:14px sans-serif">
-<div style="{PLACED};position:fixed"><span style="width:60px;white-space:nowrap">Arrival window</span><span style="width:60px">Due</span></div></div>""",
+<div style="{PLACED};position:fixed"><span style="width:60px;white-space:nowrap">Arrival window</span><span style="width:60px">Due</span></div></div>
+""" + "".join(
+        f'<div style="{holds};overflow:hidden;width:20px;height:20px;font:14px sans-serif"><div style="{PLACED}">'
+        f'<span style="width:60px;white-space:nowrap">Cut-off window {i}</span><span style="width:60px">Hidden {i}</span></div></div>'
+        for i, holds in enumerate(HOLDS)),
 }
 
 MEASURE = r"""

@@ -60,10 +60,12 @@ function clipTo(box, n, s) {
 }
 
 // Whether a box (style `s`) holds fixed boxes inside it, as it holds absolutely placed ones: a transform (a card's
-// hover lift), perspective, filter, containment, or the promise of one of them.
+// hover lift), one of its parts (Tailwind 4's translate and scale), perspective, a filter or backdrop filter, 3D,
+// containment, content left unrendered off screen, or the promise of one of them.
+const HOLDING = ["transform", "translate", "scale", "rotate", "perspective", "filter", "backdropFilter"];
 function holdsFixed(s) {
-  return s.transform !== "none" || s.perspective !== "none" || s.filter !== "none" || /paint|layout|strict|content/.test(s.contain)
-    || /transform|perspective|filter/.test(s.willChange);
+  return HOLDING.some(k => s[k] && s[k] !== "none") || s.transformStyle === "preserve-3d" || s.contentVisibility === "auto"
+    || /paint|layout|strict|content/.test(s.contain) || /transform|translate|scale|rotate|perspective|filter/.test(s.willChange);
 }
 
 // Whether a box (style `s`) clips text that reached it as `escape` says: "flow", text in the flow, which every box
