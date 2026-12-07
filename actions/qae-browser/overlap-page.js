@@ -6,7 +6,8 @@
 // from there.
 //
 // Text is compared only with text of its own layer: the page, the nearest fixed or absolutely placed box around it, or
-// the sticky boxes of one row (the header cells of one table, a sheet's sticky footer), each row a layer of its own. A
+// the sticky boxes of one row (the header cells of one table, a sheet's sticky footer), each row a layer of its own,
+// where two sticky boxes that lie over each other (a flat list's headings piled up as it scrolls) are not compared. A
 // box laid over other text (a sticky header, an open menu, a toast) covers it by design, so text in two layers is never
 // judged, and two absolutely placed labels that collide are not found either. Text is measured where it is drawn: cut
 // to the boxes that clip it (an answer folded to no height), and left out when a person does not see it (hidden, faded
@@ -124,10 +125,22 @@ function textRuns() {
   return runs.sort((a, b) => a.top - b.top);
 }
 
-// How many px of width runs `a` and `b` print over each other: 0 unless they are of one layer and two elements, and
-// share more than TOL of width and SHARE of the shorter one's height.
+// Whether runs `a` and `b` of one row's sticky layer are in two sticky boxes that lie over each other: the headings of
+// a flat list, which pile up at the top as it scrolls, each covering the last by design. The header cells of one
+// table sit side by side, and a sheet's header and footer apart, so their text is still compared.
+function piledUp(a, b) {
+  const row = a.layer && a.layer.stuckIn;
+  if (!row) return false;
+  const [ca, cb] = [a, b].map(run => [...row.children].find(c => c.contains(run.el)));
+  if (ca === cb) return false;
+  const ra = ca.getBoundingClientRect(), rb = cb.getBoundingClientRect();
+  return overlap(ra.left, ra.right, rb.left, rb.right) > TOL && overlap(ra.top, ra.bottom, rb.top, rb.bottom) > TOL;
+}
+
+// How many px of width runs `a` and `b` print over each other: 0 unless they are of one layer and two elements (not
+// two piled-up sticky boxes), and share more than TOL of width and SHARE of the shorter one's height.
 function printedOver(a, b) {
-  if (a.el === b.el || a.layer !== b.layer) return 0;
+  if (a.el === b.el || a.layer !== b.layer || piledUp(a, b)) return 0;
   const across = overlap(a.left, a.right, b.left, b.right);
   return across > TOL && overlap(a.top, a.bottom, b.top, b.bottom) > SHARE * Math.min(a.bottom - a.top, b.bottom - b.top) ? across : 0;
 }

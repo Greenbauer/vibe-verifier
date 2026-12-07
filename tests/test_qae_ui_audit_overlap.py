@@ -41,13 +41,21 @@ ROW = "display:flex;width:200px;font:14px sans-serif"
 ORDERS = "".join(f"<div>Order 10{i:02}: freight from Shanghai to Long Beach</div>" for i in range(20))
 BARE = "padding:0;border:0;background:none;font:inherit"   # a sheet's footer button, on the rows' 20px lines
 FACE = "grid-area:1/1;backface-visibility:hidden;background:#fff"   # one face of a flip card
+PLACED = "position:absolute;top:0;left:0;display:flex;width:200px"   # a box of two labels, placed
+HEADING = "position:sticky;top:0;background:#eee"
+CONTACTS = ('<ul id=contacts style="height:100px;overflow:auto;margin:0;padding:0;list-style:none;font:14px/20px sans-serif">'
+            + "".join(f'<li style="{HEADING}">{letter}</li>' + "".join(f"<li>{letter}{name}</li>" for name in ["dams", "llen", "rnold"])
+                      for letter in "ABCD")
+            + "</ul><script>contacts.scrollTop = 1e6</script>")
 
 SCREENS = {
     "phone-bar": PHONE_BAR,
     # The bar's long labels spill out of their columns onto each other; a cell's unbreakable text runs over the next
     # cell's, and a sticky header cell's over the next one in its row; a label in a positioned (relative) flex item runs
     # over the next item's, and so does one in a section cut by a clip path, one under a 3D layer hint, and the back
-    # face of a turned flip card (its front, turned away, is not measured).
+    # face of a turned flip card (its front, turned away, is not measured); labels in an absolutely placed box that a
+    # smaller box clips, which is not positioned and so does not clip it, and labels in a fixed box in a clipping,
+    # positioned one.
     "bad": f"""{bar(["Shipments", "Transactions", "Accounting"])}
 <table style="table-layout:fixed;width:200px;border-collapse:collapse;font:14px sans-serif"><tr>
 <td style="width:60px;padding:0;white-space:nowrap">Origin inland freight</td><td style="padding:0">Blocked</td></tr></table>
@@ -62,14 +70,20 @@ SCREENS = {
 <div style="width:60px">Draft</div></div></div>
 <div style="{ROW}"><div style="width:120px"><div style="display:grid;transform-style:preserve-3d;transform:rotateY(180deg)">
 <div style="{FACE}">Front: Ocean</div><div style="{FACE};transform:rotateY(180deg)">Back: Rates</div></div></div>
-<div style="margin-left:-120px;white-space:nowrap">Quoted to the buyer</div></div>""",
+<div style="margin-left:-120px;white-space:nowrap">Quoted to the buyer</div></div>
+<div style="position:relative;height:40px;font:14px sans-serif"><div style="overflow:hidden;width:20px;height:20px">
+<div style="{PLACED}"><span style="width:60px;white-space:nowrap">Pickup window</span><span style="width:60px">Late</span></div></div></div>
+<div style="position:relative;overflow:hidden;width:20px;height:20px;font:14px sans-serif">
+<div style="{PLACED};position:fixed;top:300px"><span style="width:60px;white-space:nowrap">Customs hold</span><span style="width:60px">Clear</span></div></div>""",
     # The same bar with labels cut to an ellipsis; a fixed header and an open menu, each filled, over the page's text;
     # two lines of a heading set tighter than its font; an answer folded away to no height above the next question;
     # a label stacked on its hidden, transparent and faded copies (kept to hold the button's width); column headers
     # turned 45 degrees, whose boxes overlap and whose letters do not; text and a count badge in a button's corner; a
     # sheet that scrolls in a placed box, its sticky header and footer over the orders under them; an icon font's
     # ligature, wider than its 24px box until the font loads, beside its button's label; two flip cards, each face's
-    # text over the other's, one showing its front and one turned to show its back.
+    # text over the other's, one showing its front and one turned to show its back; a flat list's sticky headings,
+    # scrolled to its end so they pile up at its top; labels that collide in an absolutely placed box, cut away by the
+    # positioned box that clips it.
     "good": f"""{bar(["Shipments", "Transactions", "Accounting"], FIT)}
 <header style="position:fixed;top:0;left:0;right:0;height:48px;padding:16px 8px;box-sizing:border-box;background:#fff;font:14px sans-serif">Shipments header</header>
 <p style="font:14px sans-serif;margin:16px 8px">Text the header covers</p>
@@ -90,7 +104,9 @@ SCREENS = {
 <div style="display:flex;gap:16px;font:14px sans-serif">""" + "".join(
         f'<div style="perspective:600px"><div style="display:grid;transform-style:preserve-3d;transform:{turn}">'
         f'<div style="{FACE}">Front: Ocean freight</div><div style="{FACE};transform:rotateY(180deg)">Back: Rates from $1,200</div></div></div>'
-        for turn in ["none", "rotateY(180deg)"]) + "</div>",
+        for turn in ["none", "rotateY(180deg)"]) + "</div>" + CONTACTS + f"""
+<div style="position:relative;overflow:hidden;width:20px;height:20px;font:14px sans-serif">
+<div style="{PLACED}"><span style="width:60px;white-space:nowrap">Dropoff window</span><span style="width:60px">Early</span></div></div>""",
 }
 
 MEASURE = r"""
@@ -126,8 +142,10 @@ class TextOverlap(unittest.TestCase):
         expected = ["text-overlap: Back: Rates / Quoted to the buyer",
                     "text-overlap: Booking number / Draft",
                     "text-overlap: Carrier invoice / Paid",
+                    "text-overlap: Customs hold / Clear",
                     "text-overlap: Destination port / Status",
                     "text-overlap: Origin inland freight / Blocked",
+                    "text-overlap: Pickup window / Late",
                     "text-overlap: Quote request / Lanes",
                     "text-overlap: Shipments / Transactions",
                     "text-overlap: Transactions / Accounting"]
