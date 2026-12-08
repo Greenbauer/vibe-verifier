@@ -16,8 +16,10 @@ It installs the toolchain from the lockfile (bin/vibe-verifier tool qae-browser)
 listens on fixed local ports, so every URL, and the page record's digests of them, read the same on every recording.
 What still varies is replaced with fixed text, in file names and wherever a file names them: a session folder's epoch
 milliseconds (session-946684800001) and the timestamps in console-*.log and page-*.yml names (2000-01-01T00-00-00-001Z,
-...), each in the order recorded. Console offsets are kept as recorded. Screenshots and the layout and copy records are
-not kept: no parser under test reads them, and the tests write a placeholder where a step names a screenshot.
+...), each in the order recorded. Console offsets are kept as recorded. Screenshots and the layout, copy and network
+records the harness's own hooks write are not kept: the parsers under test read what playwright-mcp writes
+(tests/test_qae_network_record.py tests the network record live), and the tests write a placeholder where a step names a
+screenshot.
 """
 import hashlib
 import http.server
@@ -42,7 +44,7 @@ NAME, VALUE = "QAE_PASSWORD", "fixture'tick`quote\"slash\\-0123456789"
 COOKIE = "fixture-cookie-0123456789"
 STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z")
 EPOCH = re.compile(r"session-([0-9]{13})")
-DROPPED = (".png", "ui-audit.jsonl", "copy.jsonl")
+DROPPED = (".png", "ui-audit.jsonl", "copy.jsonl", "network-pages.log")
 # The reason phrase each status is sent with, which the network record and Chromium's console line repeat: Python's own
 # changed for 422 in 3.13, and a recording must not depend on the Python that made it.
 REASONS = {200: "OK", 400: "Bad Request", 401: "Unauthorized", 404: "Not Found", 422: "Unprocessable Content",

@@ -37,7 +37,7 @@
    "secret-names.js"
   ]
  },
- "lockfile_sha256": "76ddb69893f29f99968e6c2db4611b299caf023c65a6b7f45e1cb80dd0b6d8f5",
+ "lockfile_sha256": "45c86da8dc2dfec0147c5ca7847ab60710e8d0cb973c30185b1c812c97684695",
  "origins": {
   "closed": "http://127.0.0.1:47813",
   "other": "http://127.0.0.1:47812",
@@ -141,11 +141,22 @@
    "served": [
     "GET http://127.0.0.1:47811/api/items 200",
     "GET http://127.0.0.1:47811/api/items 200",
+    "GET http://127.0.0.1:47811/api/items 200",
+    "GET http://127.0.0.1:47811/api/items 200",
+    "GET http://127.0.0.1:47811/api/items 200",
+    "GET http://127.0.0.1:47811/api/slow 200",
     "GET http://127.0.0.1:47811/api/slow 200",
     "GET http://127.0.0.1:47811/dashboard 200",
+    "GET http://127.0.0.1:47811/dashboard 200",
+    "GET http://127.0.0.1:47811/dashboard 200",
+    "GET http://127.0.0.1:47811/developers 200",
     "GET http://127.0.0.1:47811/developers 200",
     "GET http://127.0.0.1:47811/favicon.ico 200",
     "GET http://127.0.0.1:47811/favicon.ico 200",
+    "GET http://127.0.0.1:47811/favicon.ico 200",
+    "GET http://127.0.0.1:47811/img/logo.svg 200",
+    "GET http://127.0.0.1:47811/img/logo.svg 200",
+    "GET http://127.0.0.1:47811/img/logo.svg 200",
     "GET http://127.0.0.1:47811/img/logo.svg 200",
     "GET http://127.0.0.1:47811/img/logo.svg 200"
    ]
@@ -285,12 +296,19 @@
    ],
    "served": [
     "GET http://127.0.0.1:47811/api/boom 500",
+    "GET http://127.0.0.1:47811/api/boom 500",
+    "GET http://127.0.0.1:47811/api/missing 404",
     "GET http://127.0.0.1:47811/api/missing 404",
     "GET http://127.0.0.1:47811/api/private 401",
+    "GET http://127.0.0.1:47811/api/private 401",
+    "GET http://127.0.0.1:47811/errors 200",
     "GET http://127.0.0.1:47811/errors 200",
     "GET http://127.0.0.1:47811/favicon.ico 200",
     "GET http://127.0.0.1:47811/img/never.svg 200",
+    "GET http://127.0.0.1:47811/img/never.svg 200",
     "GET http://127.0.0.1:47812/api/boom 500",
+    "GET http://127.0.0.1:47812/api/boom 500",
+    "GET http://127.0.0.1:47812/api/data 200",
     "GET http://127.0.0.1:47812/api/data 200"
    ]
   },
@@ -379,6 +397,9 @@
    ],
    "served": [
     "GET http://127.0.0.1:47811/favicon.ico 200",
+    "GET http://127.0.0.1:47811/favicon.ico 200",
+    "GET http://127.0.0.1:47811/form 200",
+    "GET http://127.0.0.1:47811/form 200",
     "GET http://127.0.0.1:47811/form 200",
     "POST http://127.0.0.1:47811/api/quantity 422"
    ]
@@ -573,6 +594,9 @@
    ],
    "served": [
     "GET http://127.0.0.1:47811/favicon.ico 200",
+    "GET http://127.0.0.1:47811/favicon.ico 200",
+    "GET http://127.0.0.1:47811/login 200",
+    "GET http://127.0.0.1:47811/login 200",
     "GET http://127.0.0.1:47811/login 200",
     "POST http://127.0.0.1:47811/auth/token 200",
     "POST http://127.0.0.1:47811/auth/token 200",
@@ -642,8 +666,14 @@
    ],
    "served": [
     "GET http://127.0.0.1:47811/favicon.ico 200",
+    "GET http://127.0.0.1:47811/favicon.ico 200",
+    "GET http://127.0.0.1:47811/shop 200",
+    "GET http://127.0.0.1:47811/shop 200",
     "GET http://127.0.0.1:47811/shop 200",
     "GET http://127.0.0.1:47812/checkout 200",
+    "GET http://127.0.0.1:47812/checkout 200",
+    "GET http://127.0.0.1:47812/checkout 200",
+    "GET http://127.0.0.1:47812/favicon.ico 200",
     "GET http://127.0.0.1:47812/favicon.ico 200"
    ]
   }
@@ -655,6 +685,7 @@
  },
  "versions": {
   "@playwright/mcp": "0.0.81",
+  "axe-core": "4.14.1",
   "playwright": "1.64.0-alpha-2026-09-14",
   "playwright-core": "1.64.0-alpha-2026-09-14"
  }
