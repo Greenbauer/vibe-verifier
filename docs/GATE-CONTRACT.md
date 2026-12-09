@@ -343,7 +343,9 @@ acceptance-verdict --criteria .vibe-verifier-inputs/pr-body.md --verdict .vibe-v
 - `--verdict` is the verdict text, normally the file a QAE explorer wrote. Every criterion needs exactly one
   line `acceptance-check: ACn -- PASS -- <evidence>`, and the evidence must carry at least one anchor
   that resolves in the working tree: `<path>::<test title>` with the title verbatim in that file,
-  or `<path>:<line>` / `<path>:<start>-<end>` inside the file's length.
+  or `<path>:<line>` / `<path>:<start>-<end>` inside the file's length. A path may cross a Next.js
+  route group or dynamic segment (`app/(protected)/plans/[id]/page.test.tsx::...`), and an anchor
+  written in parentheses, `(<anchor>)`, ends at its closing parenthesis.
   The verdict is the first field after the id: a `FAIL` whose evidence quotes the word PASS stays a
   FAIL. The same holds for `regression-check` lines.
 - `--artifacts DIR` adds a second root anchors may resolve in: the run's own evidence. Browser
