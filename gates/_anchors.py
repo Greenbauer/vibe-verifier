@@ -9,13 +9,23 @@ import re
 from typing import NamedTuple
 
 FILE_EXT = r"[cm]?tsx?|[cm]?jsx?|css|scss|html|svelte|vue|astro|md|ya?ml|sql|json|sh|py"
-# A whole path segment wrapped in brackets: a Next.js route group `(protected)` or a dynamic segment `[id]`,
-# `[...slug]`, `[[...slug]]`. Only a whole segment, followed by `/`, so the `)` that closes an anchor written in
-# parentheses, `(<anchor>)`, is never read as part of its path (a consumer's ticket-proof lines, 2026-12-08:
-# `app/(protected)/money/x.test.tsx` was read from after the `)` and "not in the tree").
-WRAPPED_SEGMENT = r"(?:\([A-Za-z0-9_][A-Za-z0-9_.-]*\)|\[\[?(?:\.\.\.)?[A-Za-z0-9_][A-Za-z0-9_-]*\]\]?)(?=/)"
+# A path is read segment by segment, so a Next.js folder whose name carries brackets is one whole segment
+# followed by `/`: a route group `(protected)`, a dynamic segment `[id]`, `[...slug]`, `[[...slug]]`, a
+# parallel-route slot `@modal`, an intercepting route `(.)photo`, `(..)photo`, `(...)photo`. The `)` that closes
+# an anchor written in parentheses, `(<anchor>)`, is then never read as part of its path (a consumer's ticket-proof
+# lines, 2026-12-08: `app/(protected)/money/x.test.tsx` was read from after the `)` and "not in the tree"). A path
+# that starts with such a segment must not be glued to a word before it: `func(a)/b.ts` names `b.ts`.
+NAME = r"[A-Za-z0-9_][A-Za-z0-9_.-]*"
+NEXT_SEGMENT = (r"(?:\(" + NAME + r"\)|(?:\(\.{1,3}\))+" + NAME + r"|@" + NAME
+                + r"|\[\[?(?:\.\.\.)?" + NAME + r"\]\]?)")
+FIRST_SEGMENT = r"(?:(?<![A-Za-z0-9_])" + NEXT_SEGMENT + r"|\.?" + NAME + r")"
+# The lookahead drops a position with no `<path>.<ext>:` within MAX_ANCHOR_PATH characters before the segment-by-segment
+# read starts, which bounds the work at each position: a 40 KB run of `(.)` took 8 seconds without the bound.
+# No tracked path is that long.
+MAX_ANCHOR_PATH = 1024
 ANCHOR_HEAD_RE = re.compile(
-    r"(?P<path>(?:" + WRAPPED_SEGMENT + r"/)*\.?[A-Za-z0-9_](?:[A-Za-z0-9_./-]|(?<=/)" + WRAPPED_SEGMENT + r")*"
+    r"(?=[A-Za-z0-9_./@()\[\]-]{0,%d}\.(?:" % MAX_ANCHOR_PATH + FILE_EXT + r"):)"
+    r"(?P<path>(?:" + FIRST_SEGMENT + r"/(?:(?:" + NEXT_SEGMENT + r"|[A-Za-z0-9_.-]*)/)*[A-Za-z0-9_.-]*|\.?" + NAME + r")"
     r"\.(?:" + FILE_EXT + r"))"
     r"(?:::|:(?P<start>[0-9]+)(?:-(?P<end>[0-9]+))?(?![0-9A-Za-z]))"
 )

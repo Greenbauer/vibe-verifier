@@ -28,10 +28,18 @@ class Parse(unittest.TestCase):
         self.assertEqual((anchor.path, anchor.start, anchor.end), (DYNAMIC, 12, 20))
         [anchor] = anchors_in("(app/[[...slug]]/page.test.tsx::renders every page)")
         self.assertEqual((anchor.path, anchor.title), ("app/[[...slug]]/page.test.tsx", "renders every page"))
+        # A parallel-route slot and an intercepting route (the review of this change, 2026-12-08).
+        [anchor] = anchors_in("app/@modal/(.)photo/[id]/page.test.tsx::opens the photo")
+        self.assertEqual(anchor.path, "app/@modal/(.)photo/[id]/page.test.tsx")
+        for path in ("app/(..)(..)photo/page.test.tsx", "app/(...)photo/page.test.tsx", "app/[...slug]/page.test.tsx"):
+            [anchor] = anchors_in("(%s:3)" % path)
+            self.assertEqual((anchor.path, anchor.start), (path, 3))
 
     def test_a_plain_anchor_reads_as_before(self):
         [anchor] = anchors_in("rejected (e2e/signup.spec.ts::rejects an expired invite)")
         self.assertEqual((anchor.path, anchor.title), ("e2e/signup.spec.ts", "rejects an expired invite"))
+        # A bracketed segment glued to a word before it is prose, not a path: as on main, the path starts after it.
+        self.assertEqual([anchor.path for anchor in anchors_in("call(protected)/x.test.tsx:3")], ["x.test.tsx"])
 
 
 class Resolve(unittest.TestCase):
