@@ -19,13 +19,16 @@ NAME = r"[A-Za-z0-9_][A-Za-z0-9_.-]*"
 NEXT_SEGMENT = (r"(?:\(" + NAME + r"\)|(?:\(\.{1,3}\))+" + NAME + r"|@" + NAME
                 + r"|\[\[?(?:\.\.\.)?" + NAME + r"\]\]?)")
 FIRST_SEGMENT = r"(?:(?<![A-Za-z0-9_])" + NEXT_SEGMENT + r"|\.?" + NAME + r")"
+# A file name may start with a dynamic segment too: the pages router's `[id].test.tsx`, Astro's `[slug].astro`.
+DYNAMIC_FILE = r"\[\[?(?:\.\.\.)?" + NAME + r"\]\]?"
 # The lookahead drops a position with no `<path>.<ext>:` within MAX_ANCHOR_PATH characters before the segment-by-segment
 # read starts, which bounds the work at each position: a 40 KB run of `(.)` took 8 seconds without the bound.
 # No tracked path is that long.
 MAX_ANCHOR_PATH = 1024
 ANCHOR_HEAD_RE = re.compile(
     r"(?=[A-Za-z0-9_./@()\[\]-]{0,%d}\.(?:" % MAX_ANCHOR_PATH + FILE_EXT + r"):)"
-    r"(?P<path>(?:" + FIRST_SEGMENT + r"/(?:(?:" + NEXT_SEGMENT + r"|[A-Za-z0-9_.-]*)/)*[A-Za-z0-9_.-]*|\.?" + NAME + r")"
+    r"(?P<path>(?:" + FIRST_SEGMENT + r"/(?:(?:" + NEXT_SEGMENT + r"|[A-Za-z0-9_.-]*)/)*(?:" + DYNAMIC_FILE + r")?[A-Za-z0-9_.-]*"
+    r"|(?<![A-Za-z0-9_])" + DYNAMIC_FILE + r"[A-Za-z0-9_.-]*|\.?" + NAME + r")"
     r"\.(?:" + FILE_EXT + r"))"
     r"(?:::|:(?P<start>[0-9]+)(?:-(?P<end>[0-9]+))?(?![0-9A-Za-z]))"
 )

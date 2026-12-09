@@ -6,6 +6,7 @@ plus the parser itself for exactly where an anchor ends."""
 import os
 import shutil
 import tempfile
+import time
 import unittest
 
 from helpers import gate, make_repo, write
@@ -31,7 +32,8 @@ class Parse(unittest.TestCase):
         # A parallel-route slot and an intercepting route (the review of this change, 2026-12-08).
         [anchor] = anchors_in("app/@modal/(.)photo/[id]/page.test.tsx::opens the photo")
         self.assertEqual(anchor.path, "app/@modal/(.)photo/[id]/page.test.tsx")
-        for path in ("app/(..)(..)photo/page.test.tsx", "app/(...)photo/page.test.tsx", "app/[...slug]/page.test.tsx"):
+        for path in ("app/(..)(..)photo/page.test.tsx", "app/(..)photo/page.test.tsx", "app/(...)photo/page.test.tsx",
+                     "app/[...slug]/page.test.tsx", "pages/posts/[id].test.tsx", "src/pages/blog/[slug].astro", "[id].test.tsx"):
             [anchor] = anchors_in("(%s:3)" % path)
             self.assertEqual((anchor.path, anchor.start), (path, 3))
 
@@ -40,6 +42,16 @@ class Parse(unittest.TestCase):
         self.assertEqual((anchor.path, anchor.title), ("e2e/signup.spec.ts", "rejects an expired invite"))
         # A bracketed segment glued to a word before it is prose, not a path: as on main, the path starts after it.
         self.assertEqual([anchor.path for anchor in anchors_in("call(protected)/x.test.tsx:3")], ["x.test.tsx"])
+
+
+    def test_a_long_line_reads_in_well_under_a_second(self):
+        # The lookahead is bounded at MAX_ANCHOR_PATH: without the bound this line took 8 seconds, and a gate reads
+        # every line a model wrote. The limit is generous, so a slow runner does not fail it.
+        line = "(.)" * 13000
+        started = time.monotonic()
+        self.assertEqual(anchors_in(line), [])
+        self.assertEqual([anchor.path for anchor in anchors_in(line + " x.test.tsx:1")], ["x.test.tsx"])
+        self.assertLess(time.monotonic() - started, 4)
 
 
 class Resolve(unittest.TestCase):
