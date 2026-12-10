@@ -178,7 +178,7 @@ class StorageState(unittest.TestCase):
         result = self.run_step()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         args = self.browser_args()
-        self.assertEqual(args[:-3], ["/opt/mcp/cli.js", "--browser", "chromium", "--headless", "--isolated",
+        self.assertEqual(args[2:-3], ["/opt/mcp/cli.js", "--browser", "chromium", "--headless", "--isolated",
                                      "--output-dir", "qae-artifacts", "--save-session", "--viewport-size",
                                      "1280x800", "--init-page"])
         # The page record of the same catalog commit: which page logged each console error.
@@ -192,16 +192,16 @@ class StorageState(unittest.TestCase):
         # found") and writes no session log, so the qae-artifacts gate fails the run.
         result = self.run_step()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(self.browser_args()[1:3], ["--browser", "chromium"])
+        self.assertEqual(self.browser_args()[3:5], ["--browser", "chromium"])
         template = Path(ROOT, "harnesses", "qae", "explore.yml").read_text()
-        self.assertIn('"args":["${{ steps.browser.outputs.mcp }}","--browser","chromium",', template)
+        self.assertIn('"${{ steps.browser.outputs.mcp }}","--browser","chromium",', template)
 
     def test_the_storage_state_reaches_the_browser_and_every_cookie_value_is_redacted(self):
         other = dict(COOKIE, name="consent", value="all", httpOnly=False)
         result = self.run_step({"cookies": [COOKIE, other], "origins": []})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         config = os.path.join(self.temp, "qae-codex-mcp.json")
-        self.assertEqual(self.browser_args()[14:-1], ["--storage-state", os.path.realpath(os.path.join(self.work, "state.json")),
+        self.assertEqual(self.browser_args()[16:-1], ["--storage-state", os.path.realpath(os.path.join(self.work, "state.json")),
                                                      "--config", config, "--init-page"])
         self.assert_secret_names_hook()
         self.assertEqual(json.loads(Path(config).read_text()),

@@ -224,7 +224,7 @@ class Steps(unittest.TestCase):
         text = TEMPLATE.read_text()
         self.assertNotIn("npx -y", text)
         self.assertIn("uses: Greenbauer/vibe-verifier/actions/qae-browser@", text)
-        self.assertIn('"command":"node","args":["${{ steps.browser.outputs.mcp }}"', text)
+        self.assertIn('.session-log }}","${{ steps.browser.outputs.mcp }}"', text)
         self.assertLess(text.index("id: browser"), text.index("- name: Explore the acceptance criteria"))
 
     def test_every_catalog_pin_is_the_placeholder_a_consumer_replaces(self):

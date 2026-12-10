@@ -131,13 +131,14 @@ def site_routes():
 
 
 def lane_arguments():
-    """{lane: playwright-mcp's arguments after its entry point}, as each lane writes them: the Claude template's
+    """{lane: node's and playwright-mcp's arguments but its entry point}, as each lane writes them: the Claude template's
     --mcp-config and the Codex action's `args`. A file is named by its file name, and a value the run fills in by
     <storage-state> or <config>."""
     config = re.search(r"--mcp-config '(.+)'", (ROOT / "harnesses" / "qae" / "explore.yml").read_text()).group(1)
-    claude = json.loads(config)["mcpServers"]["playwright"]["args"][1:]
+    claude = [arg for arg in json.loads(config)["mcpServers"]["playwright"]["args"] if arg != "${{ steps.browser.outputs.mcp }}"]
     action = (ROOT / "actions" / "qae-codex" / "action.yml").read_text()
-    codex = json.loads("[%s]" % "".join(re.findall(r'^ *args\+?="(.*)"$', action, re.MULTILINE)).replace('\\"', '"'))[1:]
+    codex = [arg for arg in json.loads("[%s]" % "".join(re.findall(r'^ *args\+?="(.*)"$', action, re.MULTILINE)).replace('\\"', '"'))
+             if arg != "$MCP"]
     named = {"$ARTIFACTS": "qae-artifacts", "$state": "<storage-state>", "$config": "<config>"}
     return {"claude": [re.sub(r"^\$\{\{ steps\.browser\.outputs\.([a-z-]+) \}\}$", r"\1.js", arg) for arg in claude],
             "codex": [named.get(arg, os.path.basename(arg) if "/" in arg else arg) for arg in codex]}
@@ -265,16 +266,16 @@ def lane_extra(lane, work):
 
 
 def given(argv, work):
-    """playwright-mcp's arguments after its entry point, named as lane_arguments() names them."""
+    """node's and playwright-mcp's arguments but node and the entry point, named as lane_arguments() names them."""
     named = {os.path.join(work, "state.json"): "<storage-state>", os.path.join(work, "mcp.json"): "<config>"}
-    return [named.get(arg, os.path.basename(arg) if "/" in arg else arg) for arg in argv[2:]]
+    return [named.get(arg, os.path.basename(arg) if "/" in arg else arg) for arg in argv[1:] if arg != os.environ["QAE_MCP"]]
 
 
 def record(name, lane, walk, origins):
     # The client the browser tests drive playwright-mcp with. Imported here, so tests/test_qae_recorded.py can read
     # this file's lane_arguments() and lockfile() on any commit.
     sys.path.insert(0, str(ROOT / "tests"))
-    from test_qae_console_pages import Explorer
+    from qae_browser import Explorer
     work = tempfile.mkdtemp(prefix="vv-record-")
     try:
         root = os.path.join(work, "qae-artifacts")

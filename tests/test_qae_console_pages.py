@@ -13,19 +13,17 @@ import shutil
 import subprocess
 import tempfile
 import threading
-import time
 import unittest
 from pathlib import Path
 
 from helpers import ROOT, gate, make_repo
+from qae_browser import HOOK, Explorer, Server  # noqa: F401  (handed on: other browser tests import them from here)
 
-HOOK = ROOT / "actions" / "qae-browser" / "console-pages.js"
 # What an analytics endpoint answers a page of another origin: Chromium refuses the response and logs
 # `Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin @ <its URL>:0`, with no status.
 BLOCKED = "net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
 # A page whose script throws: playwright-mcp logs the error's stack, with no level tag.
 THROWS = "<script>throw new Error('boom')</script>"
-LOGO = b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'
 # A page that starts loading the logo and drops the image before it arrives, as a page re-rendering
 # its navbar does: Chromium cancels the request, `[FAILED] net::ERR_ABORTED`.
 DROPS_LOGO = ("<title>site</title><h1>Developers</h1><script>const logo = new Image(); logo.src = '/logo.svg';"
@@ -45,74 +43,6 @@ class Hook(unittest.TestCase):
         template = (ROOT / "harnesses" / "qae" / "explore.yml").read_text()
         self.assertIn('"--output-dir","qae-artifacts","--save-session","--viewport-size","1280x800",'
                       '"--init-page","${{ steps.browser.outputs.console-pages }}"', template)
-
-
-class Server:
-    """One origin on a local port: `pages` maps a path to the HTML it serves, /pageviews answers an
-    image no other origin may read, and /logo.svg an image a second late, never from a cache."""
-
-    def __init__(self, test, pages=None):
-        pages = pages or {}
-
-        class Handler(http.server.BaseHTTPRequestHandler):
-            def do_GET(self):
-                path = self.path.split("?")[0]
-                body = LOGO if path == "/logo.svg" else pages.get(path, "").encode()
-                if path == "/logo.svg":
-                    time.sleep(1)
-                self.send_response(200 if path in pages or path in ("/pageviews", "/favicon.ico", "/logo.svg") else 404)
-                self.send_header("Content-Type", {"/pageviews": "image/png", "/logo.svg": "image/svg+xml"}.get(path, "text/html"))
-                self.send_header("Cache-Control", "no-store")
-                if path == "/pageviews":
-                    self.send_header("Cross-Origin-Resource-Policy", "same-origin")
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            def log_message(self, *args):
-                pass
-
-        self.pages = pages
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.url = "http://127.0.0.1:%d" % self.server.server_address[1]
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        test.addCleanup(self.server.server_close)
-        test.addCleanup(self.server.shutdown)
-
-
-class Explorer:
-    """A playwright-mcp process started with the harness's arguments, spoken to over stdio. `more` is
-    what a lane adds after them (the Codex lane's --config and its hook, tests/test_qae_secret_names.py)."""
-
-    def __init__(self, test, artifacts, more=()):
-        self.calls = 0
-        self.process = subprocess.Popen(
-            ["node", os.environ["QAE_MCP"], "--browser", "chromium", "--headless", "--isolated", "--output-dir", "qae-artifacts",
-             "--save-session", "--viewport-size", "1280x800", "--init-page", os.environ.get("QAE_CONSOLE_PAGES", str(HOOK)), *more],
-            cwd=os.path.dirname(artifacts), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-        test.addCleanup(self.close)
-        self.send("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}})
-        self.process.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
-
-    def close(self):
-        self.process.stdin.close()
-        self.process.wait(timeout=30)
-        self.process.stdout.close()
-
-    def send(self, method, params):
-        self.calls += 1
-        self.process.stdin.write(json.dumps({"jsonrpc": "2.0", "id": self.calls, "method": method, "params": params}) + "\n")
-        self.process.stdin.flush()
-        while True:
-            answer = json.loads(self.process.stdout.readline())
-            if answer.get("id") == self.calls:
-                return answer
-
-    def call(self, name, **arguments):
-        answer = self.send("tools/call", {"name": name, "arguments": arguments})
-        if "error" in answer or answer["result"].get("isError"):
-            raise AssertionError("%s failed: %s" % (name, json.dumps(answer)[:600]))
-        return answer
 
 
 @unittest.skipUnless(os.environ.get("QAE_MCP"), "needs the installed browser toolchain: QAE_MCP names playwright-mcp's entry point")

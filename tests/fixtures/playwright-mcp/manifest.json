@@ -1,6 +1,8 @@
 {
  "lanes": {
   "claude": [
+   "--require",
+   "session-log.js",
    "--browser",
    "chromium",
    "--headless",
@@ -16,6 +18,8 @@
    "ui-audit.js"
   ],
   "codex": [
+   "--require",
+   "session-log.js",
    "--browser",
    "chromium",
    "--headless",

@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 from helpers import gate, make_repo, png, runner
-from test_qae_console_pages import Explorer
+from qae_browser import NODE, Explorer
 
 from _first_use import prompt, task  # noqa: E402  (gates/ is on the path once helpers is imported)
 
@@ -245,7 +245,7 @@ class FirstUse(Explorer):
     def __init__(self, test, work):
         self.calls = 0
         self.process = subprocess.Popen(
-            ["node", os.environ["QAE_MCP"], "--browser", "chromium", "--headless", "--isolated", "--output-dir",
+            [*NODE, os.environ["QAE_MCP"], "--browser", "chromium", "--headless", "--isolated", "--output-dir",
              "qae-first-use", "--save-session", "--viewport-size", "1280x800"],
             cwd=work, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         test.addCleanup(self.close)

@@ -25,6 +25,13 @@ outputs:
       the ui-audit gate reads, and every sentence and label the pages show to copy.jsonl beside it, which
       actions/copy-audit grades.
     value: ${{ steps.install.outputs.ui-audit }}
+  session-log:
+    description: >-
+      The harness's session-log hook, for node's --require before the mcp entry point. playwright-mcp's
+      --save-session leaves a call that throws out of session-*/session.md, and the gates read that log as
+      what the explorer did, so the requests such a call sent read as the page's own. With the hook every
+      call is logged, in order, with the console entries it caused.
+    value: ${{ steps.install.outputs.session-log }}
 runs:
   using: composite
   steps:
@@ -39,6 +46,7 @@ runs:
         echo "mcp=$dir/node_modules/@playwright/mcp/cli.js" >> "$GITHUB_OUTPUT"
         echo "console-pages=$GITHUB_ACTION_PATH/console-pages.js" >> "$GITHUB_OUTPUT"
         echo "ui-audit=$GITHUB_ACTION_PATH/ui-audit.js" >> "$GITHUB_OUTPUT"
+        echo "session-log=$GITHUB_ACTION_PATH/session-log.js" >> "$GITHUB_OUTPUT"
         # chromium comes from the Playwright build the lockfile pins, so the browser matches the mcp.
         playwright="$dir/node_modules/.bin/playwright"
         "$playwright" install chromium
