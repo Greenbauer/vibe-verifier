@@ -201,6 +201,17 @@ jobs:
         run: |
           test -f "$QAE_MCP"
           python3 -m unittest discover -s tests -p 'test_copy_audit.py' -k Browser -v
+      - name: Log every call, one that throws included, with the playwright-mcp it installed
+        # The session-log hook wraps that build's BrowserBackend.callTool and its tools' handlers, so a pin bump that
+        # renames one shows here. The test walks a site on a local port the way the run that failed did (a script that
+        # signs out, opens an API the site refuses, then throws) and runs the qae-artifacts gate on the result, with
+        # the hook and without it. Skips without QAE_MCP, so the files are checked first.
+        env:
+          QAE_MCP: ${{ steps.browser.outputs.mcp }}
+          SESSION_LOG: ${{ steps.browser.outputs.session-log }}
+        run: |
+          test -f "$QAE_MCP" && test -f "$SESSION_LOG"
+          python3 -m unittest discover -s tests -p 'test_qae_session_log.py' -v
       - name: Type a secret's value for its name however it is entered, with the playwright-mcp it installed
         # The secret names hook wraps that build's own Frame, ElementHandle and Keyboard classes, so
         # a pin bump that renames one shows here. The test signs in to a site on a local port the way

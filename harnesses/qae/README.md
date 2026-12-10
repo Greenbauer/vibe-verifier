@@ -1380,8 +1380,8 @@ same. What differs, and why:
 - **Tools the session is not given.** `actions/qae-codex`'s optional `disabled-tools` (comma separated
   playwright-mcp tool names) becomes Codex's `disabled_tools` for the browser server, so the model never sees
   them; a name that is not `browser_...` fails before Codex starts. The first-use walk passes its script tools,
-  since playwright-mcp logs no line for a call that throws ([harnesses/first-use/README.md](../first-use/README.md)).
-  The explorer passes none: it may sign in through a script.
+  since it walks only as a person does ([harnesses/first-use/README.md](../first-use/README.md)). The explorer passes
+  none: it may sign in through a script.
 - **Three settings a non-interactive Codex run needs**, each found on the first spike (2026-09-23,
   zack.land on a laptop): `--sandbox danger-full-access`, because under `workspace-write` Codex
   cancels the browser's navigate and run-code calls client-side while screenshots and snapshots still
@@ -1438,7 +1438,8 @@ and refuses on structural facts:
    `Failed to load resource` line for a host other than the declared site and its further declared
    origins, which is judged (and skipped) like that host's request in 4, and an error only pages
    outside the site logged ([below](#an-error-a-page-outside-the-site-logged));
-3. the session log exists (`--save-session`) and shows a `browser_navigate`;
+3. the session log exists (`--save-session`, with every call in it: [below](#a-call-that-throws)) and shows a
+   `browser_navigate`;
 4. a network record exists: the harness's `network-*.log` ([below](#the-harnesss-network-record)), or, from a
    consumer copy whose browser lacks the hook, a `browser_network_requests` result (a call that saved its result
    to a file is read from that file, which must be in the evidence); and
@@ -1516,6 +1517,25 @@ Then run the tests: a format the new build writes differently fails them, here, 
 run does. The site listens on fixed local ports (47811 to 47813), so a recording's URLs never change;
 what does (a session folder's epoch, the timestamps in log names) is replaced with fixed text, and
 screenshots are not kept.
+
+### A call that throws
+
+The gates read the session log as the list of what the explorer did, and the pinned playwright-mcp leaves a call out of
+it when the call throws: `BrowserBackend.callTool` logs a call only after the tool's handler and the rendering of its
+result return, and answers a thrown error without logging it. On a consumer's QA run of
+2026-12-10 an explorer signed out and opened an API URL in a call that left no line, the site answered 401, and the
+console entry was credited to the next call that succeeded, a snapshot. Nothing tied the 401 to the explorer, so the
+`qae-artifacts` gate failed a run whose criteria all passed; the next attempt on the same head passed.
+
+So both lanes start playwright-mcp with node's `--require` and
+[`actions/qae-browser/session-log.js`](../../actions/qae-browser/session-log.js), the `session-log` output of
+`actions/qae-browser`, before its entry point. The hook makes a handler that throws report its error on the call's
+answer instead, so the call is rendered and logged like any other, with the page it left and the console entries it
+caused, and a script's own request is then excused as [below](#a-request-the-explorers-own-script-sent) says, or judged.
+A call still answered without a log line (its result could not be rendered, an unknown tool, arguments that do not
+parse) is logged with the answer the explorer got. The explorer still gets the error, now with the page it left. A build without the
+pieces the hook wraps stops the browser server, and `tests/test_qae_session_log.py` drives the pinned build with the
+hook and without it (the catalog's `qae-browser` CI job).
 
 ### An uncaught exception
 

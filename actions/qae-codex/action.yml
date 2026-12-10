@@ -40,8 +40,8 @@ inputs:
     description: >-
       playwright-mcp tools the session is not given, comma separated (`browser_run_code_unsafe,browser_evaluate`), as
       Codex's `disabled_tools` for the playwright server: the model never sees them. The first-use walk passes its
-      script tools here, since playwright-mcp writes no session-log line for a call that throws, so a script could move
-      the page and leave no trace for the gate (harnesses/first-use/README.md). Empty (the default) gives every tool.
+      script tools here: it walks only as a person does, and its gate refuses a script (harnesses/first-use/README.md).
+      Empty (the default) gives every tool.
     default: ""
   usage-account-alias:
     description: Optional caller-owned logical alias for the Codex subscription. Empty stays unmapped.
@@ -141,7 +141,9 @@ runs:
           # answer to a request a page cancelled even when the explorer's network record left it out.
           # And its layout record (ui-audit.js), which measures every page the explorer opens and writes
           # $ARTIFACTS/ui-audit.jsonl for the ui-audit gate.
-          args="\"$MCP\",\"--browser\",\"chromium\",\"--headless\",\"--isolated\",\"--output-dir\",\"$ARTIFACTS\",\"--save-session\",\"--viewport-size\",\"1280x800\",\"--init-page\",\"$GITHUB_ACTION_PATH/../qae-browser/console-pages.js\",\"--init-page\",\"$GITHUB_ACTION_PATH/../qae-browser/ui-audit.js\""
+          # --require session-log.js, before the cli: playwright-mcp's --save-session leaves out a call that
+          # throws, so the gates would read the requests it sent as the page's own; the hook logs every call.
+          args="\"--require\",\"$GITHUB_ACTION_PATH/../qae-browser/session-log.js\",\"$MCP\",\"--browser\",\"chromium\",\"--headless\",\"--isolated\",\"--output-dir\",\"$ARTIFACTS\",\"--save-session\",\"--viewport-size\",\"1280x800\",\"--init-page\",\"$GITHUB_ACTION_PATH/../qae-browser/console-pages.js\",\"--init-page\",\"$GITHUB_ACTION_PATH/../qae-browser/ui-audit.js\""
           if [ -n "$STORAGE_STATE" ]; then
             # playwright-mcp's --storage-state loads the file into the isolated browser context, and
             # the `secrets` of its --config file replace each listed value with <secret>NAME</secret>
