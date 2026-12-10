@@ -26,7 +26,7 @@
 //                         a snake_case identifier, an ISO timestamp or a UUID, outside code
 //     clipped-text        text its box cuts off with no ellipsis
 //     clipped-value       a select's option, or a read-only, disabled or number field's value,
-//                         wider than the field shows (a field a person types into is cramped-field's)
+//                         wider than the field shows (value-page.js; a field a person types into is cramped-field's)
 //     glyph-off-center    the mark inside a badge, avatar or check circle (a count, initials, an
 //                         icon, or a CSS-drawn tick) more than 1px off the circle's middle; the mark
 //                         is measured by its ink, not its line box, since a digit sits above the
@@ -104,10 +104,21 @@ function shown(el) {
   return (el.getAttribute("aria-label") || el.innerText || value || el.placeholder || "").replace(/\s+/g, " ").trim().slice(0, 60);
 }
 
+// Whether the browser renders `el`: not under display:none, nor in a closed <details> or a `hidden=until-found` box,
+// whose content-visibility is hidden. The browser still lays such content out when asked,
+// where it would sit, so its rectangles land over what is drawn there: a closed stop card's table over the note under
+// it (a subscribed app, 2026-12-10). A box of display:contents has no box of its own, so the box around it is asked.
+// Opacity and visibility are the callers' to judge (a dialog in the top layer draws under a faded ancestor).
+function rendered(el) {
+  let n = el;
+  while (n.parentElement && getComputedStyle(n).display === "contents") n = n.parentElement;
+  return n.checkVisibility();
+}
+
 function visible(el) {
   const r = el.getBoundingClientRect();
   const s = getComputedStyle(el);
-  return r.width >= 2 && r.height >= 2 && s.visibility !== "hidden" && s.display !== "none" && parseFloat(s.opacity) > 0.05;
+  return r.width >= 2 && r.height >= 2 && s.visibility !== "hidden" && s.display !== "none" && parseFloat(s.opacity) > 0.05 && rendered(el);
 }
 
 function behind(el) {
@@ -257,21 +268,6 @@ function copyRules(add) {
     if (raw && !el.closest("code, pre, kbd, samp")) add("raw-value", el, `shows "${raw[0]}"`);
     const s = getComputedStyle(el);
     if (el.scrollWidth > el.clientWidth + 1 && /hidden|clip/.test(s.overflowX) && s.textOverflow !== "ellipsis") add("clipped-text", el, `${el.scrollWidth - el.clientWidth}px of text cut off`);
-  }
-}
-
-function clippedValueRules(add) {
-  const measure = document.createElement("canvas").getContext("2d");
-  const fields = document.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=password]), select");
-  for (const el of fields) {
-    const typed = el.tagName === "INPUT" && !el.readOnly && !el.disabled && el.type !== "number";   // it scrolls
-    const text = el.tagName === "SELECT" ? (el.selectedOptions[0] || {}).text : el.value;
-    if (typed || !text || el === document.activeElement || !visible(el)) continue;
-    const s = getComputedStyle(el);
-    measure.font = s.font;
-    const room = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - (el.tagName === "SELECT" && s.appearance !== "none" ? 20 : 0);
-    const need = measure.measureText(text).width;
-    if (need > room + 1) add("clipped-value", el, `"${text.slice(0, 30)}" needs ${Math.ceil(need)}px, the field shows ${Math.floor(room)}px`);
   }
 }
 

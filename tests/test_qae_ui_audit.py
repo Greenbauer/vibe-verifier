@@ -147,9 +147,10 @@ class Browser(unittest.TestCase):
         # good.html's two-column dashboard, each column a stack of titled cards, holds a select a card down on the left and a
         # field in the first card on the right: a page section, not one form row, so field-stagger does not compare them.
         self.assertEqual(measured["good"], [])
-        # A raw value in a heading cell or a button counts; a square button touching a rounded one is no segmented group,
-        # and neither is a padded card holding two buttons.
+        # A raw value in a heading cell, a button or an open <details> counts; a square button touching a rounded one is no
+        # segmented group, and neither is a padded card holding two buttons.
         for expected in ("raw-value: undefined", "raw-value: 3f2b1c4d-1111-4abc-9def-0123456789ab", "raw-value: Status: in_review", "raw-value: Owner: [object Object]",
+                         "raw-value: Carrier: undefined",
                          "touching: Activate", "touching: Square", "touching: Save"):
             self.assertIn(expected, measured["bad-details"])
         # A count badge's digit, an svg check, a CSS-drawn tick and avatar initials, each off its circle's middle. good.html has them

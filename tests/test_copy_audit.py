@@ -245,6 +245,8 @@ const hook = require(process.env.HOOK);
   for (const name of ["bad", "good"]) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     await page.goto("file://" + process.env.FIXTURES + "/" + name + ".html");
+    // The hook measures the layout before it reads the copy, and a measure lays out a closed <details> as well.
+    await page.evaluate(hook.script);
     out[name] = await page.evaluate(hook.copyScript);
     await page.close();
   }
@@ -272,7 +274,8 @@ class Browser(unittest.TestCase):
         for label in ("Sync NS record", "quote_status", "Customer", "Balance", "Enter customer_id", "Email"):
             self.assertEqual(bad[label], "label")
         for left_out in ("Acme Corp", "$1,200.00", "npm install", "support@acme.test", "resend it",
-                         "This hidden menu is not on the page.", "Only a screen reader reads this."):
+                         "This hidden menu is not on the page.", "This closed card's note is not on the page.",
+                         "Only a screen reader reads this."):
             self.assertNotIn(left_out, bad)
         self.assertEqual(len(bad), 11, sorted(bad))
 

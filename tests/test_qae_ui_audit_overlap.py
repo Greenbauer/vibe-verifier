@@ -3,7 +3,9 @@
 Like tests/test_qae_ui_audit.py it needs the installed toolchain, so it runs where QAE_MCP names the playwright-mcp entry
 point (the catalog's `qae-browser` CI job). The screens are inline: a subscribed app's phone bar (2026-12-07), whose
 labels ran into each other ("DashboardShipmentsTransactions"), other text that spills over its neighbour's, and screens
-where text boxes meet by design or the text under another box is not seen."""
+where text boxes meet by design or the text under another box is not seen. A subscribed app's shipment page (2026-12-10)
+gave the stop cards of a closed `<details>` no finding a person could see: the browser lays a closed card's table out on
+request where the next note is, and draws none of it."""
 import json
 import os
 import subprocess
@@ -51,15 +53,29 @@ CONTACTS = ('<ul id=contacts style="height:100px;overflow:auto;margin:0;padding:
                       for letter in "ABCD")
             + "</ul><script>contacts.scrollTop = 1e6</script>")
 
+
+# The subscribed app's stop card: a closed <details> (its table and its detail list are laid out, on request, where the
+# notes after it are, and drawn nowhere), and the same card held open at its summary's height, so they spill over the
+# notes for real.
+def stop(open_attribute):
+    return (f'<section style="font:14px/20px sans-serif"><details{open_attribute} style="height:20px"><summary>Stop 2: Long Beach</summary>'
+            '<table style="border-collapse:collapse"><tr><td style="padding:0">Vessel</td><td style="padding:0">Ever Given</td></tr></table>'
+            '<dl style="margin:0"><dt>Container</dt><dd style="margin:0">MSCU1234567</dd></dl></details>'
+            '<p style="margin:0">Departure +21 days: arrives at the port</p><p style="margin:0">Customs cleared on arrival</p></section>')
+
 SCREENS = {
     "phone-bar": PHONE_BAR,
+    "stop-open": stop(" open"),
+    "stop-closed": stop(""),
     # The bar's long labels spill out of their columns onto each other; a cell's unbreakable text runs over the next
     # cell's, and a sticky header cell's over the next one in its row; a label in a positioned (relative) flex item runs
     # over the next item's, and so does one in a section cut by a clip path, one under a 3D layer hint, and the back
     # face of a turned flip card (its front, turned away, is not measured); labels in an absolutely placed box that a
     # smaller box clips, which is not positioned and so does not clip it (also with a plain box between them), and
-    # labels in a fixed box in a clipping, positioned one.
+    # labels in a fixed box in a clipping, positioned one; and a label in a wrapper with no box of its own
+    # (display:contents), drawn by the box around it.
     "bad": f"""{bar(["Shipments", "Transactions", "Accounting"])}
+<div style="{ROW}"><div style="width:60px;white-space:nowrap"><span style="display:contents">Vessel name</span></div><div style="width:60px">Due</div></div>
 <table style="table-layout:fixed;width:200px;border-collapse:collapse;font:14px sans-serif"><tr>
 <td style="width:60px;padding:0;white-space:nowrap">Origin inland freight</td><td style="padding:0">Blocked</td></tr></table>
 <div style="display:flex;width:200px;font:14px sans-serif"><div style="position:relative;width:60px;white-space:nowrap">Quote request</div>
@@ -163,13 +179,21 @@ class TextOverlap(unittest.TestCase):
                     "text-overlap: Pickup window / Late",
                     "text-overlap: Quote request / Lanes",
                     "text-overlap: Shipments / Transactions",
-                    "text-overlap: Transactions / Accounting"]
+                    "text-overlap: Transactions / Accounting",
+                    "text-overlap: Vessel name / Due"]
         self.assertEqual((measured["bad-375"], measured["bad-1280"]), (expected, expected))
         self.assertEqual((measured["good-375"], measured["good-1280"]), ([], []))
         # The shipped bar at the phone width QAE walks: "Transactions" over "Shipments" (which neighbours also collide
         # depends on the font's widths). At 1280 its columns hold every label.
         self.assertIn("text-overlap: Shipments / Transactions", measured["phone-bar-375"])
         self.assertEqual(measured["phone-bar-1280"], [])
+        # The stop card held open spills its table and its detail list over the notes after it; closed, it shows none
+        # of them, at either width.
+        spilled = ["text-overlap: Container / Customs cleared on arrival",
+                   "text-overlap: Ever Given / Departure +21 days: arrives at the port",
+                   "text-overlap: Vessel / Departure +21 days: arrives at the port"]
+        self.assertEqual((measured["stop-open-375"], measured["stop-open-1280"]), (spilled, spilled))
+        self.assertEqual((measured["stop-closed-375"], measured["stop-closed-1280"]), ([], []))
 
 
 if __name__ == "__main__":
