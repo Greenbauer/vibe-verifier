@@ -2,8 +2,8 @@
 // person sees printed one over the other. A subscribed app's phone bar (2026-12-07) gave each of six items a 54px
 // column and an 11px label that could not wrap, so "Transactions" spilled out of its column over "Shipments" beside it;
 // clipped-text judges only text its own box cuts off, and touching only bordered or filled controls, so nothing measured
-// it. ui-audit.js runs this file beside the other rule files as one script, so TOL, CLEAR, `overlap` and `iconText` come
-// from there.
+// it. ui-audit.js runs this file beside the other rule files as one script, so TOL, CLEAR, `overlap`, `rendered` and
+// `iconText` come from there.
 //
 // Text is compared only with text of its own layer: the page, the nearest fixed or absolutely placed box around it, or
 // the sticky boxes of one row (the header cells of one table, a sheet's sticky footer), each row a layer of its own,
@@ -11,8 +11,10 @@
 // box laid over other text (a sticky header, an open menu, a toast) covers it by design, so text in two layers is never
 // judged, and two absolutely placed labels that collide are not found either. Text is measured where it is drawn: cut
 // to the boxes that clip it (an answer folded to no height), and left out when a person does not see it (hidden, faded
-// out, transparent: a copy kept to hold a button's width, or a flip card's back face) or when it is turned (a column header at 45 degrees, whose
-// box is wider than its letters). A clip path is not measured, and text in an svg (a chart's axis labels) is not judged.
+// out, transparent: a copy kept to hold a button's width, or a flip card's back face; in a closed <details>, which the
+// browser lays out on request over the text after it and never draws: ui-audit-page.js's `rendered`) or when it is
+// turned (a column header at 45 degrees, whose box is wider than its letters). A clip path is not measured, and text
+// in an svg (a chart's axis labels) is not judged.
 // Two lines set tighter than their font share about a third of their height at most, so runs must share more than half
 // the shorter one's height, and more than TOL of width, to count.
 const SHARE = 0.5;
@@ -103,7 +105,7 @@ function inked(el, paintsText) {
 function textPlace(el, run) {
   if (run.places.has(el)) return run.places.get(el);
   const box = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
-  let opacity = 1, escape = "flow", layer, paintsText = false, seen = true;
+  let opacity = 1, escape = "flow", layer, paintsText = false, seen = rendered(el);
   for (let n = el; seen && n && n !== document.documentElement; n = n.parentElement) {
     const s = getComputedStyle(n);
     opacity *= parseFloat(s.opacity);
