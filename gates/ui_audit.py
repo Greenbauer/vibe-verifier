@@ -8,7 +8,7 @@ Its rules are listed in actions/qae-browser/ui-audit-page.js: controls in one ro
 up, bordered controls touching each other or their container's edge, a spinner off its button's
 middle, a badge's count, initials or check off its circle's middle, walls of text, raw values such as `in_review` or `undefined`,
 text or values cut off, text printed over the text beside it, text too faint against what is painted behind it (axe-core's
-color-contrast check, in the explorer's tab and, once per page, in a window of the hook's own with the system set to dark), a short label in a pill, badge, button or tab that takes two lines, a table that scrolls sideways beside room for it or by a sliver too small to hide a column, page bands whose content starts different distances from the edge, a field too small for what it asks (free text in a narrow box, or a value wider than its field), an icon or spinner whose ink sits off its button's middle, two buttons in one dialog or form a person cannot tell apart by name, and a modal that pressing Escape, or a click on its backdrop outside it, leaves open (the hook replays each modal in a window of its own, never in the explorer's tab).
+color-contrast check, in the explorer's tab and, once per page, in a window of the hook's own with the system set to dark), a short label in a pill, badge, button or tab that takes two lines, a table that scrolls sideways beside room for it or by a sliver too small to hide a column, page bands whose content starts different distances from the edge, on a phone a block of text wrapped a word or two a line beside empty width twice its own, a field too small for what it asks (free text in a narrow box, or a value wider than its field), an icon or spinner whose ink sits off its button's middle, two buttons in one dialog or form a person cannot tell apart by name, and a modal that pressing Escape, or a click on its backdrop outside it, leaves open (the hook replays each modal in a window of its own, never in the explorer's tab).
 
     --artifacts DIR     the run's artifact directory (required)
     --site-file FILE    judge only pages under the URLs the explore job's site step declared (one a line)
@@ -104,8 +104,13 @@ def check(args):
     # file is empty, and that must not fail it (qae_artifacts.check does the same).
     if not record_paths(args.artifacts):
         return []
-    record = read_record(args.artifacts)
     sites = declared_sites(args.site_file) if args.site_file else [args.site] if args.site else []
+    return findings(read_record(args.artifacts), sites, args)
+
+
+def findings(record, sites, args):
+    """The findings of a layout record's lines under the gate's --rules, --allow and --all, one per group of lines that
+    differ only in which table row they are on. The email-audit gate judges its record with this too."""
     rules = set(args.rules.split(",")) if args.rules else None
     allow = [re.compile(pattern) for pattern in args.allow or []]
     groups = {}
