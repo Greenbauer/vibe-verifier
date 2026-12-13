@@ -55,6 +55,7 @@
 //     nested-inset        on a phone (a window under 600px), a card inside another card whose content starts more than
 //                         36px in from both sides of the window (inset-page.js): a page margin and one card's padding
 //                         take 16px each and the borders 4px, so a second box's padding only costs the phone width
+//     wasted-width        on a phone, text wrapped a word or two a line beside empty width twice its own (room-page.js)
 //     cramped-field       a field too small for what it asks (field-page.js): one whose name, label or placeholder asks
 //                         for free text (a reason, a note, a comment) and shows fewer than 30 average characters of its
 //                         font, or a textarea under two lines; or any field a person types into whose value is wider
@@ -298,6 +299,7 @@ function audit() {
   scrollRules(add);
   gutterRules(add);
   insetRules(add);
+  roomRules(add);
   crampedRules(add);
   return findings;
 }

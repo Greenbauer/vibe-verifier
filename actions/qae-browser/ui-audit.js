@@ -38,28 +38,21 @@
 // (modal-dismiss.js): once per page, width and control the explorer pressed to open it, at most MODALS per page and width,
 // one replay at a time. The explorer's tab only gains an init script that notes what each press pressed.
 //
-// From a shell, before a push, on any page a browser can reach:
-//
-//     node actions/qae-browser/ui-audit.js [--width N]... [--storage-state FILE] [--channel chrome] [--copy FILE] URL...
-//
-// --width defaults to 1280 and 375. --storage-state signs the browser in (Playwright's storage
-// state file, as `npx playwright codegen --save-storage` writes it). --channel chrome uses the
-// installed Google Chrome instead of the Playwright build's chromium. --copy FILE also writes the
-// pages' copy record there, for `bin/vibe-verifier copy-audit`. It prints one line per finding and
-// exits 1 when there is one, 0 when there is none, 2 when a page cannot be opened.
+// From a shell, before a push, on any page a browser can reach: `node actions/qae-browser/ui-audit.js URL...`
+// (ui-audit-shell.js has the form and its options).
 const fs = require("fs");
 const path = require("path");
 // The audit as one script for page.evaluate: the file's functions inside a closure, so none of them
 // lands on the page's window, and the closure's value is the findings.
 const read = name => fs.readFileSync(path.join(__dirname, name), "utf8");
-const RULES = ["ui-audit-page.js", "row-page.js", "glyph-page.js", "name-page.js", "wrap-page.js", "overlap-page.js", "scroll-page.js", "gutter-page.js", "inset-page.js", "field-page.js", "value-page.js", "icon-page.js"];
+const RULES = ["ui-audit-page.js", "row-page.js", "glyph-page.js", "name-page.js", "wrap-page.js", "overlap-page.js", "scroll-page.js", "gutter-page.js", "inset-page.js", "room-page.js", "field-page.js", "value-page.js", "icon-page.js"];
 const rules = RULES.map(read).join("\n");
 const script = `(() => {\n${rules}\nreturn audit();\n})()`;
 // The controls icon-off-center screenshots, found by the same rule files.
 const iconScript = `(() => {\n${rules}\nreturn iconControls();\n})()`;
 const { decodePng, inkOffset, offCenter } = require("./ink.js");
 const modal = require("./modal-dismiss.js");
-const { recordContrast, recordDark, useToolchain } = require("./contrast.js");
+const { recordContrast, recordDark } = require("./contrast.js");
 // The copy record's finder, with the audit's helpers it uses (visible, cssPath) in the same closure.
 const copyScript = `(() => {\n${read("ui-audit-page.js")}\n${read("copy-page.js")}\nreturn copyBlocks();\n})()`;
 
@@ -291,64 +284,4 @@ exports.pageOf = pageOf;
 exports.script = script;
 exports.copyScript = copyScript;
 
-// The shell form. Playwright comes from the catalog's pinned browser toolchain (tools/qae-browser).
-function parse(argv) {
-  const options = { widths: [], urls: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const flag = { "--width": "width", "--storage-state": "storageState", "--channel": "channel", "--copy": "copy" }[argv[i]];
-    if (flag === "width") options.widths.push(Number(argv[++i]));
-    else if (flag) options[flag] = argv[++i];
-    else options.urls.push(argv[i]);
-  }
-  return options;
-}
-
-async function main(argv) {
-  const { widths, urls, storageState, channel, copy } = parse(argv);
-  if (!urls.length || widths.some(width => !(width > 0))) {
-    console.error("usage: node actions/qae-browser/ui-audit.js [--width N]... [--storage-state FILE] [--channel chrome] [--copy FILE] URL...");
-    return 2;
-  }
-  const catalog = path.join(__dirname, "..", "..");
-  const tools = require("child_process").execFileSync("python3", [path.join(catalog, "bin", "vibe-verifier"), "tool", "qae-browser"], { encoding: "utf8" }).trim();
-  const { chromium } = require(require.resolve("playwright", { paths: [tools] }));
-  useToolchain(tools);
-  const browser = await chromium.launch(channel ? { channel } : {});
-  let count = 0, status = 0;
-  const copied = new Set();
-  if (copy) fs.writeFileSync(copy, "");
-  try {
-    for (const width of widths.length ? widths : [1280, 375]) {
-      const context = await browser.newContext({ viewport: { width, height: 900 }, storageState });
-      const page = await context.newPage();
-      for (const url of urls) {
-        try {
-          await page.goto(url, { waitUntil: "load", timeout: 60000 });
-        } catch (error) {
-          console.error(`${url}: ${error.message.split("\n")[0]}`);
-          status = 2;
-          continue;
-        }
-        await page.waitForTimeout(1500);
-        const print = line => {
-          count++;
-          console.log(`${line.page} @${line.width}px ${line.rule}: ${line.text || line.at}${line.other ? ` / ${line.other}` : ""}: ${line.detail}`);
-        };
-        const written = new Set();
-        await record(page, print, written);
-        await recordContrast(page, print, written);
-        await recordDark(page, print, written, new Set());
-        await recordIcons(page, print, written, new Set(), Infinity);
-        await recordModals(page, print, written, { pending: [], pages: new Map(), busy: false });
-        if (copy) await recordCopy(page, line => fs.appendFileSync(copy, JSON.stringify(line) + "\n"), copied);
-      }
-      await context.close();
-    }
-  } finally {
-    await browser.close();
-  }
-  console.error(`ui-audit: ${count} finding(s)`);
-  return status || (count ? 1 : 0);
-}
-
-if (require.main === module) main(process.argv.slice(2)).then(code => process.exit(code), error => { console.error(error); process.exit(2); });
+if (require.main === module) require("./ui-audit-shell.js").run(process.argv.slice(2));
