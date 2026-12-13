@@ -104,8 +104,13 @@ def check(args):
     # file is empty, and that must not fail it (qae_artifacts.check does the same).
     if not record_paths(args.artifacts):
         return []
-    record = read_record(args.artifacts)
     sites = declared_sites(args.site_file) if args.site_file else [args.site] if args.site else []
+    return findings(read_record(args.artifacts), sites, args)
+
+
+def findings(record, sites, args):
+    """The findings of a layout record's lines under the gate's --rules, --allow and --all, one per group of lines that
+    differ only in which table row they are on. The email-audit gate judges its record with this too."""
     rules = set(args.rules.split(",")) if args.rules else None
     allow = [re.compile(pattern) for pattern in args.allow or []]
     groups = {}

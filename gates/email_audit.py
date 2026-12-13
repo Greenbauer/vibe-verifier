@@ -29,15 +29,13 @@ It needs node and the catalog's browser toolchain with its chromium (actions/qae
 chromium` in it). No .html file in DIR cannot run: a render step that wrote nothing would read as a clean inbox.
 """
 import os
-import re
 import tempfile
 import time
 from pathlib import Path
 
-from _added_copy import added_text
 from _contract import CannotRun, run_gate
 from _tools import run_tool
-from ui_audit import NTH, finding, judged, read_lines
+from ui_audit import findings, read_lines
 
 GATE = "email-audit"
 HOOK = Path(__file__).resolve().parent.parent / "actions" / "qae-browser" / "ui-audit.js"
@@ -93,16 +91,7 @@ def check(args):
     left = args.timeout - (time.monotonic() - started)
     if left <= 0:
         raise CannotRun("the render command used the whole --timeout %ds" % args.timeout)
-    lines = measure(folder, emails(folder), args.width or WIDTHS, left)
-    rules = set(args.rules.split(",")) if args.rules else None
-    allow = [re.compile(pattern) for pattern in args.allow or []]
-    groups = {}
-    for line in lines:
-        if judged(line, [], rules, allow):
-            key = (line.get("page"), line.get("width"), line.get("rule"), NTH.sub("", str(line.get("at"))), line.get("theme"))
-            groups.setdefault(key, []).append(line)
-    added = added_text(args) if groups and not args.all else ""
-    return [finding(group, added, args.all) for group in groups.values()]
+    return findings(measure(folder, emails(folder), args.width or WIDTHS, left), [], args)
 
 
 def add_arguments(parser):
