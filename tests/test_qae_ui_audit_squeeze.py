@@ -7,9 +7,9 @@ of a few words a line, a chip that wraps in a wide column, and a title beside it
 and small pages of their own: a flex row whose title its toolbar squeezes, and pages wider than the window that do not
 scroll (a body that hides its overflow, a box that scrolls its own, a fixed drawer), a page a strip widens beside such
 a drawer, a chip that wraps in a sidebar beside a column three times its width without filling the sidebar, a column beside
-one only twice as wide, and, in a narrow column, labels only a screen reader reads (clipped to 1px, or parked off screen, one with its words in a nested element), the content of a
+one only twice as wide, and, in a narrow column, a hover tooltip at opacity 0, labels only a screen reader reads (clipped to 1px, or parked off screen, one with its words in a nested element), the content of a
 closed <details> and text set visibility: hidden; a positioned card squeezed in a narrow column (found); and pages that
-do scroll: a root or body set to scroll the other way, and a strip beside a banner its own box clips. Like tests/test_qae_ui_audit.py it needs the
+do scroll: a root or body set to scroll the other way, a root that scrolls under a body that hides x, and a strip beside a banner its own box clips. Like tests/test_qae_ui_audit.py it needs the
 installed toolchain, so it runs where QAE_MCP names the playwright-mcp entry point (the catalog's `qae-browser` CI job)."""
 import json
 import os
@@ -42,6 +42,12 @@ INLINE = {
                                "than the window</div>",
     "body set to scroll down": "<style>body{overflow-y:auto}</style><div data-testid='strip' style='width:1500px'>A strip wider "
                                "than the window</div>",
+    "root scrolls down, body hides x": "<style>html{overflow-y:scroll}body{overflow-x:hidden;min-width:1500px}</style>"
+                                       "<div data-testid='strip'>A body wider than the window</div>",
+    "transparent tooltip in a narrow column": "<div style='display:grid;grid-template-columns:60px 900px'><div style='position:"
+                                              "relative'>Shipped<span style='position:absolute;left:0;top:20px;opacity:0'>"
+                                              "No files are linked to this transaction yet.</span></div><div>Dec 15, 2026"
+                                              "</div></div>",
     "clipped banner beside a wide strip": "<div style='overflow:hidden;width:300px'><div style='width:2000px'>A banner its box "
                                           "clips</div></div><div data-testid='strip' style='width:1500px'>A strip wider than "
                                           "the window</div>",
@@ -131,6 +137,11 @@ class Squeeze(unittest.TestCase):
         (title,) = measured.pop("title beside its toolbar-1280")
         self.assertEqual(title[:2], ["squeezed-column", "html > body > div > h2"])
         self.assertIn("in the same flex row", title[3])
+        # The body's overflow moves to the window only when the root's is visible: here the root scrolls, so the body's
+        # hidden x clips only the body's own box, and the window still scrolls sideways.
+        (body,) = measured.pop("root scrolls down, body hides x-1280")
+        self.assertEqual(body[0], "page-scroll")
+        self.assertTrue(body[3].startswith("the page is 1500px wide in a 1280px window"), body)
         # Text in a positioned card is still the column's: only a 1px box, a label for a screen reader, is left out.
         (card,) = measured.pop("positioned card in a narrow column-1280")
         self.assertEqual(card[0], "squeezed-column")

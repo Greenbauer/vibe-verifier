@@ -13,7 +13,8 @@
 //
 // - page-scroll: the page scrolls sideways by more than TOL: the document, or the box that scrolls the page's main region
 //   (the nearest box at or around a `main` or role=main that scrolls its overflow, as an app shell's does). A document
-//   whose root or body hides its sideways overflow (`hidden` or `clip`) does not scroll, so it is not judged; one set
+//   whose window hides its sideways overflow (`hidden` or `clip` on the root, or on the body when the root's overflow is
+//   `visible`, as the body's then moves to the window) does not scroll, so it is not judged; one set
 //   to scroll the other way (`html { overflow-y: scroll }`, which makes overflow-x `auto`) still scrolls sideways. The finding names the outermost elements that end past the scrolling box's right edge:
 //   not one inside a box that clips or scrolls its own overflow (a table's scroll box), which cannot widen the page,
 //   nor a fixed one, which scrolls with nothing.
@@ -44,8 +45,11 @@ function pastEdge(root, edge, out) {
 // box at or around each main region that scrolls its overflow. A box between them that clips keeps the main region's
 // overflow out of the scroller's width, so it needs no test of its own.
 function pageScrollers() {
-  const hides = el => /hidden|clip/.test(getComputedStyle(el).overflowX);   // not `auto`: html { overflow-y: scroll } makes x auto
-  const out = hides(document.documentElement) || hides(document.body) ? [] : [null];
+  // The window scrolls by the root's overflow, or the body's when the root's is `visible` both ways (the body's then moves
+  // to the window); otherwise the body clips only its own box. `auto` is not hiding: html { overflow-y: scroll } makes x auto.
+  const root = getComputedStyle(document.documentElement);
+  const viewport = root.overflowX === "visible" && root.overflowY === "visible" ? document.body : document.documentElement;
+  const out = /hidden|clip/.test(getComputedStyle(viewport).overflowX) ? [] : [null];
   for (const main of document.querySelectorAll("main, [role=main]")) {
     for (let n = main; n && n !== document.body; n = n.parentElement) {
       if (/auto|scroll/.test(getComputedStyle(n).overflowX)) {
@@ -89,15 +93,16 @@ function squeezer(block) {
   return null;
 }
 
-// Text a person sees in its column: not hidden, and not in a label only a screen reader reads, which a positioned box
+// Text a person sees in its column: not hidden or transparent, and not in a label only a screen reader reads, which a positioned box
 // shrinks to 1px (clipped, or parked off screen) however deep its words sit. A positioned card or dialog is judged. Not
 // `visible`: a column squeezed to nothing leaves its text a box under visible's 2px floor; text the browser does not
 // render (a closed <details>) is skipped by its block's `rendered` below.
 function inColumn(host) {
   if (getComputedStyle(host).visibility === "hidden") return false;
   for (let n = host; n && n !== document.body; n = n.parentElement) {
-    const r = n.getBoundingClientRect();
-    if (/absolute|fixed/.test(getComputedStyle(n).position) && (r.width <= 1 || r.height <= 1)) return false;
+    const s = getComputedStyle(n), r = n.getBoundingClientRect();
+    if (parseFloat(s.opacity) <= 0.05) return false;   // not inherited, so each box is asked: a hover tooltip at opacity 0
+    if (/absolute|fixed/.test(s.position) && (r.width <= 1 || r.height <= 1)) return false;
   }
   return true;
 }
