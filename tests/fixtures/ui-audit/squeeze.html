@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- page-scroll and squeezed-column: a subscribed app's transaction page (2026-12-15), in its shell: a side nav beside a
+     `main` that scrolls itself, inside a box that clips. The page sets its cards in a grid of `1.8fr 1fr` tracks from 1280px
+     (one column below, as the app's `grid-cols-1 xl:grid-cols-[1.8fr_1fr]`): the left track holds a line-items table set
+     `width: max-content`, the right one a Files card with nothing in it. A grid track never shrinks below its content, so
+     the left one takes the table's width; the cards clip their overflow, so the Files card's track keeps almost nothing.
+     At 1280 the main area scrolls sideways and the card's words stack a word a line. -->
+<html><head><meta charset="utf-8"><title>Transaction</title><style>
+body { margin: 0; font: 14px/1.4 Arial, sans-serif; color: #222 }
+.shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); height: 100vh; overflow: hidden }
+nav { border-right: 1px solid #ddd; padding: 16px }
+main { min-width: 0; overflow-y: auto; padding: 24px 32px }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px }
+.card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; background: #fff; overflow: hidden }
+.card h3 { margin: 0 0 12px; font-size: 15px }
+.wrap { overflow-x: auto }
+table { width: max-content; min-width: 100%; border-collapse: collapse }
+td, th { padding: 6px 12px; border-bottom: 1px solid #eee; text-align: left }
+.empty { text-align: center; padding: 24px 8px }
+.empty p { margin: 0 0 4px }
+.empty-title { font-weight: 600 }
+@media (min-width: 1280px) { .grid { grid-template-columns: 1.8fr 1fr } }
+@media (max-width: 767px) { .shell { grid-template-columns: minmax(0, 1fr) } nav { display: none } main { padding: 16px } }
+</style></head><body>
+<div class="shell">
+<nav><a href="#">Transactions</a><br><a href="#">Shipments</a></nav>
+<main>
+ <section class="grid" data-testid="grid">
+  <div data-testid="left">
+   <div class="card"><h3>Items</h3><div class="wrap"><table>
+    <thead><tr><th>Line</th><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th><th>Description</th></tr></thead>
+    <tbody>
+     <tr><td>1</td><td>Swage XH MSS-SP95</td><td>40</td><td>12.50</td><td>500.00</td><td>Swage XH / MSS-SP95 / A/SA234 WPB TXT Zinc Plated, 1/2 x 1/4 inch, concentric, threaded both ends, per the customer drawing rev C</td></tr>
+     <tr><td>2</td><td>Freight</td><td>1</td><td>310.00</td><td>310.00</td><td>Ocean freight Shanghai to Houston, 20ft container, door to port</td></tr>
+    </tbody></table></div></div>
+  </div>
+  <div class="card" data-testid="files"><h3>Files</h3>
+   <div class="empty"><p class="empty-title">No linked files</p><p>No files are linked to this transaction yet.</p></div>
+  </div>
+ </section>
+</main>
+</div>
+</body></html>

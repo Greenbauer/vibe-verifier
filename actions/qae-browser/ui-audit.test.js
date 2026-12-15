@@ -224,6 +224,10 @@ test("the audit is self-contained: run as the page script on an empty page, it n
   assert.ok(hook.script.includes("function insetRules("));   // and so does the nested-inset rule
   assert.strictEqual(typeof require("./room-page.js"), "function");
   assert.ok(hook.script.includes("function roomRules("));   // and so does the wasted-width rule
+  assert.strictEqual(typeof require("./text-page.js"), "function");
+  assert.ok(hook.script.includes("function copyRules("));   // and so do the text-wall, long-sentence, raw-value and clipped-text rules
+  assert.strictEqual(typeof require("./squeeze-page.js"), "function");
+  assert.ok(hook.script.includes("function squeezedRules("));   // and so do page-scroll and squeezed-column
   assert.strictEqual(typeof require("./field-page.js"), "function");
   assert.ok(hook.script.includes("function crampedRules("));   // and so does the cramped-field rule
   assert.strictEqual(JSON.stringify(vm.runInNewContext(hook.script, { document: page, getComputedStyle: () => ({}) })), "[]");
@@ -240,7 +244,7 @@ test("the rule files run as one script, so no two declare the same top-level nam
   // A second `function lines` in gutter-page.js would have replaced wrap-page.js's, silently breaking wrapped-label.
   // modal-page.js runs beside ui-audit-page.js and name-page.js (modal-dismiss.js), and contrast-page.js beside
   // ui-audit-page.js (contrast.js); both are held to every file's names.
-  const files = ["ui-audit-page.js", "row-page.js", "glyph-page.js", "name-page.js", "wrap-page.js", "overlap-page.js", "scroll-page.js", "gutter-page.js", "inset-page.js", "room-page.js", "field-page.js", "value-page.js", "icon-page.js", "modal-page.js", "contrast-page.js"];
+  const files = ["ui-audit-page.js", "text-page.js", "row-page.js", "glyph-page.js", "name-page.js", "wrap-page.js", "overlap-page.js", "scroll-page.js", "gutter-page.js", "inset-page.js", "room-page.js", "squeeze-page.js", "field-page.js", "value-page.js", "icon-page.js", "modal-page.js", "contrast-page.js"];
   const seen = new Map();
   for (const file of files) {
     for (const [, name] of fs.readFileSync(path.join(__dirname, file), "utf8").matchAll(/^(?:function|const|let)\s+([A-Za-z_$][\w$]*)/gm)) {
