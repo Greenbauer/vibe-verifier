@@ -24,7 +24,7 @@
 //     long-sentence       a sentence of more than 32 words
 //     raw-value           text a person should never read: undefined, null, NaN, [object Object],
 //                         a snake_case identifier, an ISO timestamp or a UUID, outside code
-//     clipped-text        text its box cuts off with no ellipsis
+//     clipped-text        text its box cuts off with no ellipsis (these four: text-page.js)
 //     clipped-value       a select's option, or a read-only, disabled or number field's value,
 //                         wider than the field shows (value-page.js; a field a person types into is cramped-field's)
 //     glyph-off-center    the mark inside a badge, avatar or check circle (a count, initials, an
@@ -56,6 +56,10 @@
 //                         36px in from both sides of the window (inset-page.js): a page margin and one card's padding
 //                         take 16px each and the borders 4px, so a second box's padding only costs the phone width
 //     wasted-width        on a phone, text wrapped a word or two a line beside empty width twice its own (room-page.js)
+//     page-scroll         the page, or the main area an app's shell scrolls, scrolls sideways; names the outermost
+//                         elements past its edge (squeeze-page.js)
+//     squeezed-column     text wrapped a word or two a line, filling a column of a grid or flex row, beside a column at
+//                         least three times as wide (squeeze-page.js)
 //     cramped-field       a field too small for what it asks (field-page.js): one whose name, label or placeholder asks
 //                         for free text (a reason, a note, a comment) and shows fewer than 30 average characters of its
 //                         font, or a textarea under two lines; or any field a person types into whose value is wider
@@ -87,7 +91,6 @@ const CLEAR = /rgba\(\d+, \d+, \d+, 0\)|transparent/;
 const CONTROL = 'button, input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea, [role=button], [role=combobox], a[class*="btn"], a[class*="button"]';
 const FIELD = "input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea, [role=combobox]";
 const GROUP = "[role=group], [role=tablist], [role=radiogroup], [role=toolbar]";
-const RAW = /\b(undefined|null|NaN)\b|\[object Object\]|\b[a-z]+_[a-z_]+\b|\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/;
 
 function cssPath(el) {
   const parts = [];
@@ -255,23 +258,6 @@ function spinnerRules(add) {
   }
 }
 
-function copyRules(add) {
-  const blocks = [...document.querySelectorAll("p, li, dd, td, th, label, span, div, h1, h2, h3, h4, h5, h6, a, button, strong, b, em, small")]
-    .filter(el => visible(el) && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()));
-  for (const el of blocks) {
-    const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(" ");
-    const text = (el.matches("p, li, dd") ? el.innerText : own).replace(/\s+/g, " ").trim();
-    const words = text.split(" ").filter(Boolean).length;
-    if (el.matches("p, li, dd, div") && !el.closest("td, th, [contenteditable], textarea") && words > 60) add("text-wall", el, `${words} words in one block`);
-    const longest = Math.max(...text.split(/(?<=[.!?])\s+/).map(sentence => sentence.split(" ").filter(Boolean).length));
-    if (longest > 32) add("long-sentence", el, `a ${longest}-word sentence`);
-    const raw = own.match(RAW);
-    if (raw && !el.closest("code, pre, kbd, samp")) add("raw-value", el, `shows "${raw[0]}"`);
-    const s = getComputedStyle(el);
-    if (el.scrollWidth > el.clientWidth + 1 && /hidden|clip/.test(s.overflowX) && s.textOverflow !== "ellipsis") add("clipped-text", el, `${el.scrollWidth - el.clientWidth}px of text cut off`);
-  }
-}
-
 function audit() {
   const findings = [], seen = new Set();
   const add = (rule, el, detail, other) => {
@@ -300,6 +286,7 @@ function audit() {
   gutterRules(add);
   insetRules(add);
   roomRules(add);
+  squeezedRules(add);
   crampedRules(add);
   return findings;
 }

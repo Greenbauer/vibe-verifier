@@ -38,12 +38,12 @@ function blockOf(n) {
 }
 
 // Every block of the page with the text nodes it lays out itself (a nested block's are its own), skipping text a
-// person cannot see or does not read as prose: in a control, an svg, code, or hidden from sight.
-function textBlocks() {
+// person cannot see or does not read as prose: in a control, an svg, code, or a host `skip` names (hidden from sight).
+function textBlocks(skip = hidden) {
   const blocks = new Map();
   for (const host of document.querySelectorAll("body, body *")) {
     const texts = [...host.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim());
-    if (!texts.length || host.closest("svg, code, pre, kbd, samp, " + CONTROL) || hidden(host)) continue;
+    if (!texts.length || host.closest("svg, code, pre, kbd, samp, " + CONTROL) || skip(host)) continue;
     const block = blockOf(host);
     if (!blocks.has(block)) blocks.set(block, []);
     blocks.get(block).push(...texts);
