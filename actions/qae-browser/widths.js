@@ -270,11 +270,12 @@ function wrap(page) {
 
 // Captures every viewport screenshot of `page` at the other widths qae-inputs/widths lists, into `dir`, measured
 // by `measure`. Nothing without the file, or with one width only.
-function install(page, dir, measure, quick) {
+// `limits` overrides capture()'s budgets ({measureBudget}); only a test shortens them.
+function install(page, dir, measure, quick, limits = {}) {
   const wanted = widths();
   if (wanted.length < 2) return;
   wrap(page);
-  pages.set(page, { dir, wanted, measure, quick, stop: stopper(page) });
+  pages.set(page, { dir, wanted, measure, quick, stop: stopper(page), ...limits });
   // Typing is tracked from the page's first document on, and on the one already open.
   // A stand-in page without these (a test's, a scripted explorer's) is captured as before, untracked.
   if (typeof page.addInitScript === "function") page.addInitScript(TRACK_TYPING).catch(() => {});

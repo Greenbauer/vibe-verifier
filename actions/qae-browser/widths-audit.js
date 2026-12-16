@@ -44,18 +44,33 @@ async function audit(page, measure, quick, wait, stop = async () => {}) {
   return { audit: "page-scroll only" };
 }
 
-// Ends the script the page is running, from outside it: Chrome DevTools Protocol's Runtime.terminateExecution, sent on a
-// session attached when the hook is installed, since a session attached while the page is busy waits behind the very
-// script it would end. Measured in Chromium (2026-12-16): a busy evaluate ended in 6 ms, and the page's own state and
-// click handlers worked after. Called only while one of the hook's own scripts is known to be running. A browser that
-// gives no session (not Chromium) gets a stop that does nothing, and the in-page deadline alone.
+// Ends the script of ours the page is running, from outside it: Chrome DevTools Protocol's Runtime.terminateExecution,
+// sent on a session attached when the hook is installed, since a session attached while the page is busy waits behind
+// the very script it would end. Measured in Chromium (2026-12-16): a busy evaluate ended in 6 ms, and the page's own
+// state and click handlers worked after. A browser that gives no session (not Chromium) gets a stop that does nothing,
+// and the in-page deadline alone.
+//
+// terminateExecution ends the current execution or, when none runs, the next one: sent to an idle page it would end the
+// page's own next handler, or the explorer's next action. So it is sent only while the page is busy: a no-op evaluate
+// goes first, on the same session, and an answer within BUSY_PROBE means nothing is running, so nothing is ended. When
+// the page is busy that evaluate waits behind the running script and runs right after it, so a termination that misses
+// the script (it ended just then) lands on our own no-op, never on the page's code; a second no-op sent after the
+// termination does the same when the first answered only just after BUSY_PROBE.
+const BUSY_PROBE = 500;
 function stopper(page) {
   const session = Promise.resolve()
     .then(() => (typeof page.context === "function" && page.context().newCDPSession ? page.context().newCDPSession(page) : null))
     .catch(() => null);
   return async () => {
     const cdp = await session;
-    if (cdp) await cdp.send("Runtime.terminateExecution").catch(() => {});
+    if (!cdp) return;
+    const probe = Promise.resolve().then(() => cdp.send("Runtime.evaluate", { expression: "0" })).catch(() => {});
+    if (await within(probe.then(() => "idle"), BUSY_PROBE, "busy") === "idle") return;
+    await Promise.resolve().then(() => cdp.send("Runtime.terminateExecution")).catch(() => {});
+    // A second no-op after the termination, on the same session: it runs before any page code that queued behind it,
+    // so a termination that found nothing running (the probe answered just late) lands here.
+    const absorb = Promise.resolve().then(() => cdp.send("Runtime.evaluate", { expression: "0" })).catch(() => {});
+    await within(Promise.all([probe, absorb]), STOP_GRACE);
   };
 }
 

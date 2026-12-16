@@ -472,7 +472,10 @@ qae-artifacts line of `.vibe-verifier-qae`.
   still runs in the page past its wait (a page that freezes its clock never reaches the audit's deadline; one rule group
   can run long), the hook ends it from outside the page (`widths-audit.js`): Chrome DevTools Protocol's `Runtime.terminateExecution`, on a
   session attached to the tab when the hook is installed (one attached while the page is busy waits behind the script).
-  The page's own state and handlers are untouched. When the audit
+  A termination ends the current script or, when none runs, the next one, so it is sent only to a busy page: a no-op
+  evaluate on that session goes first, and one that answers within half a second means nothing is running. Our no-ops
+  run right after the ended script, so a termination that finds nothing lands on them, never on the page's code. The
+  page's own state and handlers are untouched. When the audit
   runs out, its late findings are dropped, the capture stands, and `widths.jsonl` marks it `"audit": "page-scroll
   only"`; `qae-artifacts` then names that step and width in a note that does not block, so a person sees which checks
   did not run. A layout finding the audit was measuring keeps the width it was measured at. So the hook holds the explorer

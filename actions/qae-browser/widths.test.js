@@ -243,3 +243,25 @@ test("a page-scroll rule that outlasts its limit is ended before the audit start
     quick: async () => new Promise(() => {}), stop: async () => order.push("stop"), measure: async () => order.push("audit") });
   assert.deepStrictEqual(order, ["stop", "audit"]);
 });
+
+test("install() wires the page's stop: an audit that hangs on an installed tab is ended through its CDP session", async () => {
+  const dir = temp(), list = path.join(dir, "list"), sent = [];
+  fs.writeFileSync(list, "1280\n375\n");
+  process.env.VV_QAE_WIDTHS = list;
+  try {
+    const one = tab();
+    let release;
+    const blocked = new Promise(resolve => { release = resolve; });
+    one.context = () => ({ newCDPSession: async () => ({ send: async method => {   // a busy page: evaluate waits
+      sent.push(method);
+      if (method === "Runtime.terminateExecution") release();
+      if (method === "Runtime.evaluate") await blocked;
+      return {};
+    } }) });
+    widths.install(one, dir, async () => new Promise(() => {}), undefined, { measureBudget: 50 });   // an audit that never returns
+    await one.screenshot();   // the explorer's screenshot, through the hook install() set up
+    assert.ok(sent.includes("Runtime.terminateExecution"), sent.join(", "));
+  } finally {
+    delete process.env.VV_QAE_WIDTHS;
+  }
+});
