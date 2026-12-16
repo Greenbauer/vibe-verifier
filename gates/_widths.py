@@ -141,24 +141,35 @@ def partial_audits(root, logs):
     """A note, never blocking, per step whose capture at a width the layout audit ran out of time on: the hook kept the
     capture and checked only the page-scroll rule there (widths.js MEASURE_WAIT, `"audit": "page-scroll only"`), so a
     person can see which steps the rest of the audit did not measure at that width."""
-    cut = {}
-    for entry in record_entries(root):
-        if entry.get("audit") == "page-scroll only" and isinstance(entry.get("shot"), str) and isinstance(entry.get("width"), int):
-            cut.setdefault(entry["shot"], set()).add(entry["width"])
+    cut = page_scroll_only(root)
     notes = []
     for log in logs if cut else []:
-        stem = os.path.basename(log)[:-3]
-        for k in (m.group("k") for m in map(STEP_LINE.match, read(log).splitlines()) if m):
-            shot = os.path.join(root, "qae", "%s-step-%s.png" % (stem, k))
-            if not os.path.isfile(shot):
-                continue
-            with open(shot, "rb") as handle:
-                widths = cut.get(hashlib.sha256(handle.read()).hexdigest(), set())
-            for width in sorted(widths):
+        for k, digest in step_digests(root, log):
+            for width in sorted(cut.get(digest, ())):
                 notes.append(Finding("step %s at %d pixels: the layout audit ran out of time, so only the page-scroll rule "
                                      "was checked there (widths.jsonl \"audit\": \"page-scroll only\"); look at its "
                                      "capture for overlap or clipping" % (k, width), relative(log, root), advisory=True))
     return notes
+
+
+def page_scroll_only(root):
+    """{digest of an explorer screenshot: {width of each capture of it whose layout audit ran out of time}}."""
+    cut = {}
+    for entry in record_entries(root):
+        if entry.get("audit") == "page-scroll only" and isinstance(entry.get("shot"), str) and isinstance(entry.get("width"), int):
+            cut.setdefault(entry["shot"], set()).add(entry["width"])
+    return cut
+
+
+def step_digests(root, log):
+    """(k, sha256 of qae/<log stem>-step-k.png) per `- step k:` line of `log` whose screenshot exists."""
+    stem, found = os.path.basename(log)[:-3], []
+    for k in (m.group("k") for m in map(STEP_LINE.match, read(log).splitlines()) if m):
+        shot = os.path.join(root, "qae", "%s-step-%s.png" % (stem, k))
+        if os.path.isfile(shot):
+            with open(shot, "rb") as handle:
+                found.append((k, hashlib.sha256(handle.read()).hexdigest()))
+    return found
 
 
 def width_list(text):
