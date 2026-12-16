@@ -222,3 +222,24 @@ test("a later width that runs out of time skips only itself: the widths captured
   assert.ok(fs.existsSync(path.join(dir, lines[0].file)), "the 768 pixel capture was kept");
   assert.strictEqual(tab.sizes[tab.sizes.length - 1], 1280, "the window is put back");
 });
+
+test("an audit that outlasts its limit and its grace is ended in the page; one that finishes is left alone", async () => {
+  // A page that freezes its clock never reaches the audit's in-page deadline, and one rule group can run long.
+  const dir = temp(), stops = [];
+  const hung = async () => new Promise(() => {});   // never returns, as an audit on a frozen clock would not
+  await widths.capture(page(), page().take, {}, Buffer.from("x"), { dir, wanted: [1280, 375], measureBudget: 50,
+    measure: hung, stop: async () => stops.push("stop") });
+  assert.deepStrictEqual(stops, ["stop"]);
+  assert.deepStrictEqual(record(dir).map(line => line.audit), ["page-scroll only"]);
+  const done = temp(), none = [];
+  await widths.capture(page(), page().take, {}, Buffer.from("x"), { dir: done, wanted: [1280, 375],
+    measure: async () => {}, stop: async () => none.push("stop") });
+  assert.deepStrictEqual(none, []);
+});
+
+test("a page-scroll rule that outlasts its limit is ended before the audit starts", async () => {
+  const dir = temp(), order = [];
+  await widths.capture(page(), page().take, {}, Buffer.from("x"), { dir, wanted: [1280, 375],
+    quick: async () => new Promise(() => {}), stop: async () => order.push("stop"), measure: async () => order.push("audit") });
+  assert.deepStrictEqual(order, ["stop", "audit"]);
+});

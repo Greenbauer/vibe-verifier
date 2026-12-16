@@ -468,7 +468,11 @@ qae-artifacts line of `.vibe-verifier-qae`.
   first, alone (at most 2 seconds; it reads one box's widths before any element), then the whole audit, which stops
   itself in the page at its limit (a page runs one script at a time, so an audit left running would hold the next
   width's screenshot and the explorer's next action). Once one width's audit runs out, the widths after it get the
-  page-scroll rule alone, and a width whose screenshot runs out of time skips only itself. When the audit
+  page-scroll rule alone, and a width whose screenshot runs out of time skips only itself. When one of the hook's scripts
+  still runs in the page past its wait (a page that freezes its clock never reaches the audit's deadline; one rule group
+  can run long), the hook ends it from outside the page (`widths-audit.js`): Chrome DevTools Protocol's `Runtime.terminateExecution`, on a
+  session attached to the tab when the hook is installed (one attached while the page is busy waits behind the script).
+  The page's own state and handlers are untouched. When the audit
   runs out, its late findings are dropped, the capture stands, and `widths.jsonl` marks it `"audit": "page-scroll
   only"`; `qae-artifacts` then names that step and width in a note that does not block, so a person sees which checks
   did not run. A layout finding the audit was measuring keeps the width it was measured at. So the hook holds the explorer

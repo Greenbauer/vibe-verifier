@@ -38,6 +38,7 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const { within, audit, stopper, TIMED_OUT, QUICK_WAIT, STOP_GRACE } = require("./widths-audit.js");
 
 const WRAPPED = Symbol.for("vibe-verifier.widths");
 const RECORD = "widths.jsonl";
@@ -61,10 +62,6 @@ const CAPTURE_WAIT = 8000;
 // and the qae-artifacts gate names each such step and width in a note that does not block, so a person sees what the
 // audit did not measure.
 const MEASURE_WAIT = 20000;
-const QUICK_WAIT = 2000;
-// How long past MEASURE_WAIT the audit is waited for: it checks its deadline between rule groups, so one group may run on.
-const STOP_GRACE = 1000;
-const TIMED_OUT = Symbol("timed out");
 // A popup the explorer's next action may be about to use, which a resize could close: a menu, listbox or tooltip that
 // shows and floats over the page (it, or a wrapper up to FLOAT_DEPTH levels above, is positioned absolute or fixed, as
 // a dropdown's or tooltip's popper is). A menu in the page's flow (navigation marked role=menu) is not one, and neither
@@ -97,16 +94,6 @@ function widths(file = process.env.VV_QAE_WIDTHS || "qae-inputs/widths") {
 
 const sha256 = data => crypto.createHash("sha256").update(data).digest("hex");
 
-// `promise`'s value, or `late` when `ms` pass first. Timed here, in the hook, not in the page: a page that stubs
-// requestAnimationFrame may stub its timers too.
-async function within(promise, ms, late) {
-  let timer;
-  try {
-    return await Promise.race([promise, new Promise(resolve => { timer = setTimeout(() => resolve(late), ms); })]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 async function settle(page) {
   const frames = page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -182,7 +169,7 @@ const tree = page => page.locator("body").ariaSnapshot({ timeout: 2000 }).catch(
 // explorer's `options`, after the explorer's screenshot `shot`; `measure(page, live)` is the layout audit for the page,
 // writing only while `live()` is true, and `quick(page)` its page-scroll rule alone. The capture within `budget` ms a
 // width and the audit within `measureBudget`, or none of it is recorded and the window is put back.
-async function capture(page, take, options, shot, { dir, wanted, measure, quick, budget = CAPTURE_WAIT, measureBudget = MEASURE_WAIT }) {
+async function capture(page, take, options, shot, { dir, wanted, measure, quick, stop, budget = CAPTURE_WAIT, measureBudget = MEASURE_WAIT }) {
   const size = page.viewportSize();
   const others = size ? wanted.filter(width => width !== size.width) : [];
   if (!others.length) return;
@@ -202,7 +189,7 @@ async function capture(page, take, options, shot, { dir, wanted, measure, quick,
     return;
   }
   const run = { over: false, taken: [] };
-  const work = captures(page, take, options, { dir, digest, others, size, measure, quick, budget, measureBudget, run });
+  const work = captures(page, take, options, { dir, digest, others, size, measure, quick, stop, budget, measureBudget, run });
   work.catch(() => {});   // a failure after the budget ran out has no one left to tell
   const each = budget + (measure ? measureBudget + STOP_GRACE + (quick ? QUICK_WAIT : 0) : 0);
   const done = await within(work, each * others.length, TIMED_OUT);
@@ -219,7 +206,7 @@ async function capture(page, take, options, shot, { dir, wanted, measure, quick,
 }
 
 // The captures themselves, stopped between steps once `run.over` says the budget ran out.
-async function captures(page, take, options, { dir, digest, others, size, measure, quick, budget, measureBudget, run }) {
+async function captures(page, take, options, { dir, digest, others, size, measure, quick, stop, budget, measureBudget, run }) {
   const before = await tree(page);
   const taken = run.taken;
   let full = Boolean(measure);   // false once one width's audit ran out: the rest get the page-scroll rule alone
@@ -239,7 +226,7 @@ async function captures(page, take, options, { dir, digest, others, size, measur
       const file = `widths/${digest.slice(0, 16)}-${width}.png`;
       fs.mkdirSync(path.join(dir, "widths"), { recursive: true });
       fs.writeFileSync(path.join(dir, file), image);
-      const audited = measure ? await audit(page, full ? measure : null, quick, measureBudget) : {};
+      const audited = measure ? await audit(page, full ? measure : null, quick, measureBudget, stop) : {};
       if (audited.audit) full = false;
       taken.push({ width, file, ...audited });
     }
@@ -252,32 +239,10 @@ async function captures(page, take, options, { dir, digest, others, size, measur
   return { taken, disturbed: (await tree(page)) !== before, over: run.over };
 }
 
-// The layout audit of `page` at a captured width: first its page-scroll rule alone (`quick`, within QUICK_WAIT), then
-// the whole audit (`measure`, null after an earlier width's ran out), told to stop itself in the page `wait` ms on
-// and waited for a second more. {} when the whole audit finished; otherwise its late findings are dropped and
-// {audit: "page-scroll only"}. The page-scroll rule runs first because a page runs one script at a time: started after
-// an audit that ran out, it would wait behind it. The audit stops in the page, not only here, for the same reason: an
-// audit still running there would hold the next width's screenshot and the explorer's next action.
-async function audit(page, measure, quick, wait) {
-  if (quick) {
-    const scroll = Promise.resolve().then(() => quick(page));
-    scroll.catch(() => {});
-    await within(scroll, QUICK_WAIT);
-  }
-  if (!measure) return { audit: "page-scroll only" };
-  let live = true;
-  const full = Promise.resolve().then(() => measure(page, () => live, wait));
-  full.catch(() => {});   // abandoned when the wait runs out; it writes nothing after
-  // `measure` resolves false when the audit stopped at its deadline in the page.
-  const done = await within(full, wait + STOP_GRACE, TIMED_OUT);
-  if (done !== TIMED_OUT && done !== false) return {};
-  live = false;
-  return { audit: "page-scroll only" };
-}
-
 // Wraps Page.screenshot, once for the process: the class is shared by every tab. `pages` maps a tab to what its
 // capture needs, set by install.
 const pages = new WeakMap();
+
 
 function wrap(page) {
   const owner = Object.getPrototypeOf(page);
@@ -309,7 +274,7 @@ function install(page, dir, measure, quick) {
   const wanted = widths();
   if (wanted.length < 2) return;
   wrap(page);
-  pages.set(page, { dir, wanted, measure, quick });
+  pages.set(page, { dir, wanted, measure, quick, stop: stopper(page) });
   // Typing is tracked from the page's first document on, and on the one already open.
   // A stand-in page without these (a test's, a scripted explorer's) is captured as before, untracked.
   if (typeof page.addInitScript === "function") page.addInitScript(TRACK_TYPING).catch(() => {});

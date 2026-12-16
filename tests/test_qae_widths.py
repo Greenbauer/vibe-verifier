@@ -243,7 +243,8 @@ class Captures(unittest.TestCase):
     """The browser's width captures (actions/qae-browser/widths.js) and the gate module that counts them (gates/_widths.py)."""
 
     def test_the_hooks_node_tests_pass(self):
-        result = subprocess.run(["node", "--test", "--test-reporter=tap", str(ROOT / "actions" / "qae-browser" / "widths.test.js")],
+        result = subprocess.run(["node", "--test", "--test-reporter=tap", str(ROOT / "actions" / "qae-browser" / "widths.test.js"),
+                                 str(ROOT / "actions" / "qae-browser" / "widths-audit.test.js")],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertRegex(result.stdout, r"(?m)^# pass [1-9]")
