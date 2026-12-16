@@ -275,10 +275,12 @@ test("an audit told its deadline stops in the page between rule groups once it h
   const vm = require("node:vm");
   const page = { querySelectorAll: () => [], createElement: () => ({ getContext: () => ({ measureText: () => ({ width: 0 }) }) }),
     documentElement: { clientWidth: 1280, clientHeight: 900 } };
-  let now = 0;
-  const clock = { now: () => (now += 10) };   // each reading 10 ms later: the deadline passes before the second group
+  let reads = 0;
+  const clock = { now: () => (reads++ < 2 ? 0 : 100) };   // deadline set at 0, group one runs, past it before group two
   assert.strictEqual(vm.runInNewContext(hook.scriptWithin(5), { document: page, getComputedStyle: () => ({}), performance: clock }), null);
-  assert.strictEqual(JSON.stringify(vm.runInNewContext(hook.scriptWithin(1e9), { document: page, getComputedStyle: () => ({}), performance: clock })), "[]");
+  assert.strictEqual(reads, 3, "one rule group ran, and the audit stopped before the second");
+  const still = { now: () => 0 };
+  assert.strictEqual(JSON.stringify(vm.runInNewContext(hook.scriptWithin(5), { document: page, getComputedStyle: () => ({}), performance: still })), "[]");
 });
 
 test("record() says false for an audit that stopped at its deadline, and an abandoned audit writes nothing and marks nothing", async () => {

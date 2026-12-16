@@ -1,9 +1,10 @@
-"""The QAE harness's width captures on a very tall page, in the real playwright-mcp and chromium: the layout audit at a
-captured width has a limit of its own (actions/qae-browser/widths.js MEASURE_WAIT), so a page with tens of thousands
-of elements keeps its 375 pixel capture, and the page-scroll rule, run first and alone, still finds its sideways
-scroll. A consumer's list of 1,128 quotes (49,447 elements, a desktop table and its phone cards both in the page) spent
-most of a capture in the audit, and the whole capture outlasted its 8 second budget (2026-12-16). Needs the installed
-toolchain, like tests/test_qae_widths_live.py: QAE_MCP names playwright-mcp's entry point."""
+"""The QAE harness's width captures on a tall page, in the real playwright-mcp and chromium: the explorer's screenshot of
+a long list (a desktop table and its phone cards both in the page) gets its 375 pixel capture, and the page-scroll rule,
+run first and alone (actions/qae-browser/widths.js), finds its sideways scroll there. A consumer's list of 1,128 quotes
+(49,447 elements, 2026-12-16) lost that capture when the layout audit outlasted the capture's 8 second budget. This page
+is about a third of that size, so the audit may finish here: the audit's own limit, the in-page stop and the capture
+kept when it runs out are proven by actions/qae-browser/widths.test.js and ui-audit.test.js, where a limit can be set.
+Needs the installed toolchain, like tests/test_qae_widths_live.py: QAE_MCP names playwright-mcp's entry point."""
 import json
 import os
 import shutil
