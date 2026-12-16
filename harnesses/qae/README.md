@@ -483,6 +483,14 @@ qae-artifacts line of `.vibe-verifier-qae`.
   step after Send is captured again; boxes, sliders, file pickers and a select's option are choices, not drafts. A Save
   that is not a form submit and leaves the field filled keeps the draft until the page reloads or navigates, so that
   page's end state is captured by the reload the explorer makes after a save, or by an earlier step of the criterion.
+- A page that is not an HTML document (`document.contentType` without "html", such as an API's JSON response the
+  explorer opens to check a criterion about the API) is not resized: it has no layout to see at another width.
+  `widths.jsonl` records its type and address (no query) instead, `{"shot": "<digest>", "not_html":
+  "application/json", "url": "<address>"}`, and `qae-artifacts` holds a criterion whose step screenshots all showed
+  such pages to no width; an HTML step in the same criterion still needs its captures. A record counts only when the
+  harness's network record (`network-*.log`) shows that address loaded as a page answered with a type that is not
+  HTML, so a line naming an ordinary page the run loaded exempts nothing. Two large JSON responses of a consumer outlasted the capture's
+  time limit at 375 and the gate refused the criterion for it (2026-12-16).
 - A width a criterion names itself ("at 375 by 812, ...") is still the explorer's to walk: the captures stand in
   for the generic check of every criterion at every width, not for what a criterion asks.
 - Why the harness and not the explorer: across 660 walked runs of the subscribed repositories (2026-11-09),
@@ -493,7 +501,8 @@ qae-artifacts line of `.vibe-verifier-qae`.
 - `qae-artifacts` refuses a criterion whose step screenshots (`qae/ACn-step-k.png`), with the harness's captures
   of them, include none of a declared width, read from each PNG's header (a browser screenshot is as wide as
   its viewport), and a step screenshot that is not a PNG. A capture counts only when its file is in the
-  evidence and as wide as `widths.jsonl` says. A consumer copy whose prompt still asks the explorer to resize
+  evidence and as wide as `widths.jsonl` says, and a step that showed a page that is not HTML counts for no width
+  (above). A consumer copy whose prompt still asks the explorer to resize
   passes the same way. Feature re-walk logs are not held to it.
 - The widths live in the manifest and nowhere else, so the explorer and the gate cannot disagree. The
   line is judged from the base: a pull request that adds or drops `--widths` changes the next one. The
@@ -1658,7 +1667,8 @@ working: `--site` judges a fixed URL, `--site-file` the declared one, and a line
 The page hook ([`actions/qae-browser/console-pages.js`](../../actions/qae-browser/console-pages.js)) writes
 `network-pages.log`: one line per http(s) request any tab got an answer to or saw fail, static ones included, in
 the form `browser_network_requests` writes (`12. [GET] <URL> => [500] Internal Server Error`), numbered for the
-run. The explorer is no longer asked for the record. Two reasons, measured across 660 walked runs of the
+run. A page load answered with a type that is not HTML adds that type after the status
+(`=> [200] OK {application/json}`), which the widths gate reads. The explorer is no longer asked for the record. Two reasons, measured across 660 walked runs of the
 subscribed repositories (2026-11-09): saving records was 18% of the explorer's tool calls, and the tool lists
 only what the tab requested since its page last loaded, so the record covered the page the explorer was on when
 it asked, which it did on 32% of 7,485 page visits. This record holds every page's.

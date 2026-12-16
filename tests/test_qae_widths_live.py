@@ -75,6 +75,14 @@ FILES = ("<title>site</title><main><h1>Files</h1><a id=bl href='{0}/bl.pdf' targ
          "<a id=cipl href='{0}/cipl.pdf' target=_blank rel=noopener>Download</a></main>")
 
 
+# An API's JSON response opened in the browser, as large as a consumer's options answer (66 locations, about
+# 100 classes): resized to 375 it outlasted the capture's time limit, and the gate refused the criterion (2026-12-16).
+OPTIONS = json.dumps({"options": {"location": [{"value": str(n), "label": "Location %d" % n, "subsidiaries": ["1"]}
+                                               for n in range(66)],
+                                  "class": [{"value": str(n), "label": "Class %d" % n, "subsidiaries": ["1", "2", "4"]}
+                                            for n in range(100)]}})
+
+
 def file_server(test, files):
     """The origin of a local server that answers each path in `files` with its bytes, saved as an attachment."""
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -108,7 +116,7 @@ class Captures(unittest.TestCase):
         os.makedirs(os.path.join(self.work, "qae-inputs"))
         Path(self.work, "qae-inputs", "widths").write_text("1280\n375\n")
         self.site = Server(self, {"/": DIALOG, "/narrow": NARROW, "/frozen": FROZEN, "/draft": DRAFT, "/map": MAP,
-                                  "/map-clipped": MAP.replace("top:10px", "top:-30px"),
+                                  "/map-clipped": MAP.replace("top:10px", "top:-30px"), "/options.json": OPTIONS,
                                   "/bad": (ROOT / "tests" / "fixtures" / "ui-audit" / "bad.html").read_text()})
         self.explorer = Explorer(self, self.root, ("--init-page", os.environ.get("QAE_UI_AUDIT", str(UI_AUDIT))))
 
@@ -172,6 +180,18 @@ class Captures(unittest.TestCase):
         audit = [json.loads(line) for line in Path(self.root, "ui-audit.jsonl").read_text().splitlines()]
         touching = {line["width"] for line in audit if line["rule"] == "touching"}
         self.assertEqual(touching, {375}, audit)
+
+    def test_a_json_response_is_not_resized_and_its_criterion_is_held_to_no_width(self):
+        self.explorer.call("browser_navigate", url=self.site.url + "/options.json")
+        self.shoot("AC1-step-1")
+        self.explorer.call("browser_close")
+        self.explorer.close()
+        self.assertEqual([(entry.get("not_html"), entry.get("url"), entry.get("width")) for entry in self.record()],
+                         [("application/json", self.site.url + "/options.json", None)])
+        self.assertFalse(Path(self.root, "widths").exists())
+        Path(self.root, "qae", "AC1.md").write_text("- step 1: opened the form options -> JSON with every location\n")
+        result = gate("qae-artifacts", self.repo, "--artifacts", self.root, "--widths", "1280,375")
+        self.assertNotIn("375 pixels wide", result.stdout)
 
     def test_an_open_menu_is_not_resized_under_the_explorer(self):
         self.explorer.call("browser_navigate", url=self.site.url + "/")

@@ -12,6 +12,11 @@ import re
 from _acceptance import named_references, png_size
 from _contract import Finding
 from _refusals import read
+from _retry import REQUEST
+
+# A page load the harness's network record (actions/qae-browser/console-pages.js) shows answered with a media type that
+# is not HTML: "12. [GET] https://site.example/api/items => [200] OK {application/json}".
+NOT_HTML_LOAD = re.compile(r"=> \[[0-9]{3}\][^{}]* \{(?![^}]*html)[a-z0-9.+-]+/[a-z0-9.+-]+\}\s*$")
 
 STEP_LINE = re.compile(r"^[ \t]*-[ \t]+step[ \t]+(?P<k>[0-9]+):", re.IGNORECASE)
 
@@ -27,10 +32,48 @@ def harness_captures(root):
     that moves every file but a criterion's own there), and its step screenshots at the root: each record is read
     where it is."""
     captures = {}
-    for record in [os.path.join(root, "widths.jsonl")] + sorted(glob.glob(os.path.join(root, "shard-*", "widths.jsonl"))):
+    for record in records(root):
         for shot, width in record_captures(root, record):
             captures.setdefault(shot, set()).add(width)
     return captures
+
+
+def records(root):
+    return [os.path.join(root, "widths.jsonl")] + sorted(glob.glob(os.path.join(root, "shard-*", "widths.jsonl")))
+
+
+def not_html(root):
+    """{digest of an explorer screenshot of a page that is not an HTML document}: the hook records such a page's type and
+    address instead of capturing it (a JSON response, as Chrome shows one, has no layout to see at another width, and a
+    large one outlasted the capture's time limit: a consumer's API responses, 2026-12-16). A record counts only when the
+    run's network record (network-*.log, the harness's own) shows its address loaded as a page answered with a type
+    that is not HTML: a line naming an ordinary page the run loaded exempts no criterion."""
+    loaded = not_html_loads(root)
+    return {entry["shot"] for entry in record_entries(root)
+            if isinstance(entry.get("not_html"), str) and isinstance(entry.get("shot"), str) and entry.get("url") in loaded}
+
+
+def not_html_loads(root):
+    """The addresses, without query or fragment, the run's network record shows loaded as pages answered with a type
+    that is not HTML."""
+    return {re.split(r"[?#]", match.group("url"), maxsplit=1)[0]
+            for path in glob.glob(os.path.join(root, "network-*.log"))
+            for line in read(path).splitlines()
+            for match in [REQUEST.search(line)] if match and NOT_HTML_LOAD.search(line)}
+
+
+def record_entries(root):
+    """Each JSON object line of the run's widths.jsonl records."""
+    entries = []
+    for record in records(root):
+        for line in read(record).splitlines() if os.path.isfile(record) else []:
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(entry, dict):
+                entries.append(entry)
+    return entries
 
 
 def record_captures(root, record):
@@ -49,10 +92,12 @@ def record_captures(root, record):
     return found
 
 
-def screenshot_widths(root, log, captures):
+def screenshot_widths(root, log, captures, plain=frozenset()):
     """({widths of the step screenshots of one log and of the harness's captures of them}, [findings for the
-    screenshots that are not PNGs])."""
-    stem, seen, findings = os.path.basename(log)[:-3], set(), []
+    screenshots that are not PNGs], whether every step screenshot showed a page that is not HTML). A screenshot whose
+    digest is in `plain` showed such a page: its width counts for nothing, and a criterion of such steps alone is held
+    to no width."""
+    stem, seen, findings, html, other = os.path.basename(log)[:-3], set(), [], False, False
     for k in (m.group("k") for m in map(STEP_LINE.match, read(log).splitlines()) if m):
         shot = os.path.join(root, "qae", "%s-step-%s.png" % (stem, k))
         if not os.path.isfile(shot) or os.path.getsize(shot) == 0:
@@ -60,25 +105,31 @@ def screenshot_widths(root, log, captures):
         size = png_size(shot)
         if size is None:
             findings.append(Finding("step %s's screenshot is not a PNG, so its width cannot be read" % k, relative(log, root)))
-        else:
-            seen.add(size[0])
-            with open(shot, "rb") as handle:
-                seen |= captures.get(hashlib.sha256(handle.read()).hexdigest(), set())
-    return seen, findings
+            continue
+        with open(shot, "rb") as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+        if digest in plain:
+            other = True
+            continue
+        html = True
+        seen.add(size[0])
+        seen |= captures.get(digest, set())
+    return seen, findings, other and not html
 
 
 def widths_findings(root, widths, logs):
     """A finding per criterion step log whose step screenshots, with the harness's captures of them, miss a declared
     width."""
-    findings, captures = [], harness_captures(root)
+    findings, captures, plain = [], harness_captures(root), not_html(root)
     for log in logs:
-        seen, unreadable = screenshot_widths(root, log, captures)
+        seen, unreadable, plain_only = screenshot_widths(root, log, captures, plain)
         findings += unreadable
         missing = [width for width in widths if width not in seen]
-        if missing:
+        if missing and not plain_only:
             findings.append(Finding("no step screenshot %s pixels wide (its widths: %s): the browser's widths hook "
                                     "(actions/qae-browser/widths.js) captures each screenshot at the other widths in "
-                                    "qae-inputs/widths, except while a popup is open or a text field holds unsent input; "
+                                    "qae-inputs/widths, except while a popup is open or a text field holds unsent input, and holds a page "
+                                    "that is not HTML (a JSON response) to no width; "
                                     "a browser without it needs the "
                                     "explorer to check the criterion's end state at each" % (
                                         " or ".join(map(str, missing)), ", ".join(map(str, sorted(seen))) or "none"),

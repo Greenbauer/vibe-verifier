@@ -27,6 +27,13 @@
 // the page's accessibility tree read differently after the round trip than before it. The capture runs inside
 // the explorer's own tool call, so it never races the explorer's next action.
 //
+// A page that is not an HTML document (an API's JSON response, which Chrome shows as text) has no layout to see at
+// another width, so it is not resized: its type and address are recorded instead,
+// {"shot": "<sha256>", "not_html": "application/json", "url": "https://site.example/api/items"}, and the gate holds a
+// criterion whose steps all showed such pages to no width, for a record whose address the run's network record
+// (console-pages.js) shows loaded as a page answered with a type that is not HTML. Resizing one was no check, and a large
+// one outlasted CAPTURE_WAIT and was refused for a missing 375 pixel capture (a consumer, 2026-12-16).
+//
 // Never the explorer's problem: anything that fails here leaves the explorer's screenshot as it was taken.
 const crypto = require("crypto");
 const fs = require("fs");
@@ -144,6 +151,18 @@ async function draftTyped(page) {
   }, CHOICES).catch(() => false);
 }
 
+// The page's document type when it is not HTML (document.contentType), or "" for an HTML page or one that cannot say.
+async function notHtml(page) {
+  const asked = page.evaluate(() => document.contentType);
+  asked.catch(() => {});   // abandoned when the wait runs out, as the frames wait is
+  const type = await within(asked, FRAMES_WAIT, "").catch(() => "");
+  return typeof type === "string" && type && !/html/i.test(type) ? type : "";
+}
+
+// The page's address without its query or fragment: what the gate looks up in the run's network record, and no
+// place for a credential a query carries to land.
+const address = page => { try { const url = new URL(page.url()); return url.origin + url.pathname; } catch { return ""; } };
+
 const tree = page => page.locator("body").ariaSnapshot({ timeout: 2000 }).catch(() => "");
 
 // Captures `page` at each of `wanted` other than its own width, with Playwright's screenshot `take` and the
@@ -155,6 +174,11 @@ async function capture(page, take, options, shot, { dir, wanted, measure, budget
   if (!others.length) return;
   const write = line => fs.appendFileSync(path.join(dir, RECORD), JSON.stringify(line) + "\n");
   const digest = sha256(shot);
+  const type = await notHtml(page);
+  if (type) {
+    write({ shot: digest, not_html: type, url: address(page) });
+    return;
+  }
   if (await popupOpen(page)) {
     write({ shot: digest, skipped: "a menu, listbox, tooltip or map popup was open" });
     return;

@@ -13,7 +13,7 @@ const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), "vv-widths-"));
 
 // A page at 1280x800 whose accessibility tree reads `trees` in turn and that shows a popup when `popup` is true;
 // `take` is its screenshot, which reports the width it was taken at.
-function page({ popup = false, typed = false, trees = ["tree", "tree"], frames = true } = {}) {
+function page({ popup = false, typed = false, trees = ["tree", "tree"], frames = true, type = "text/html" } = {}) {
   let size = { width: 1280, height: 800 };
   const sizes = [];
   return {
@@ -22,9 +22,11 @@ function page({ popup = false, typed = false, trees = ["tree", "tree"], frames =
     setViewportSize: async given => { size = given; sizes.push(given.width); },
     // The frames wait (no argument) never settles on a page whose requestAnimationFrame is stubbed.
     // The typing check reads the page's tracker (widths.js TRACK_TYPING); the popup check takes its selectors.
-    evaluate: (fn, arg) => (String(fn).includes("__vibeVerifierTyped") ? Promise.resolve(typed)
+    evaluate: (fn, arg) => (String(fn).includes("contentType") ? Promise.resolve(type)
+      : String(fn).includes("__vibeVerifierTyped") ? Promise.resolve(typed)
       : arg !== undefined ? Promise.resolve(popup) : frames ? Promise.resolve() : new Promise(() => {})),
     waitForTimeout: async () => {},
+    url: () => "https://site.example/api/options?recordId=7",
     // install() adds the typing tracker to every document, as Playwright's Page allows.
     addInitScript: async () => {},
     locator: () => ({ ariaSnapshot: async () => trees.shift() }),
@@ -65,6 +67,22 @@ test("an open menu, listbox, tooltip or map popup is never resized", async () =>
   await widths.capture(tab, tab.take, {}, Buffer.from("x"), { dir, wanted: [1280, 375] });
   assert.deepStrictEqual(tab.sizes, []);
   assert.deepStrictEqual(record(dir).map(line => line.skipped), ["a menu, listbox, tooltip or map popup was open"]);
+});
+
+test("a page that is not HTML (a JSON response) is never resized: its type is recorded instead", async () => {
+  // A consumer, 2026-12-16: two large JSON responses outlasted the capture's time limit at 375.
+  const dir = temp(), tab = page({ type: "application/json" });
+  await widths.capture(tab, tab.take, {}, Buffer.from("x"), { dir, wanted: [1280, 375] });
+  assert.deepStrictEqual(tab.sizes, []);
+  // The address without its query: what the gate finds in the run's network record.
+  assert.deepStrictEqual(record(dir), [{ shot: sha256("x"), not_html: "application/json", url: "https://site.example/api/options" }]);
+});
+
+test("an HTML page is still captured at each other width", async () => {
+  const dir = temp(), tab = page({ type: "text/html" });
+  await widths.capture(tab, tab.take, {}, Buffer.from("x"), { dir, wanted: [1280, 375] });
+  assert.deepStrictEqual(tab.sizes, [375, 1280]);
+  assert.deepStrictEqual(record(dir).map(line => line.width), [375]);
 });
 
 test("a page with typed, unsent input in a text field is never resized", async () => {
