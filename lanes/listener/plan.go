@@ -79,6 +79,8 @@ type PlanInput struct {
 	ContainerBytes uint64
 	ReserveBytes   uint64
 	MemAvailable   uint64
+	// Slice is the lane slice's own memory (sliceMemory); a start must also fit under its limit.
+	Slice SliceMemory
 	// OwnSlots maps a kind with a budget of its own (wait, and qae when it has one) to it: at most
 	// that many of its slots at once, on instances 1..n, none of them counted against Slots.
 	OwnSlots map[string]int
@@ -111,7 +113,7 @@ type Start struct {
 // Refusal is demand the plan could not meet this round, and why.
 type Refusal struct {
 	Set    SetKey
-	Code   string // requires_file, budget, qae_concurrency, instance, admission
+	Code   string // requires_file, budget, qae_concurrency, instance, admission, slice_memory
 	Detail string
 }
 
@@ -150,7 +152,8 @@ func (in PlanInput) bytesOf(kind string) uint64 {
 // its own <= slots, and a kind with one (wait, or qae with one) within it; qae slots <= qae_concurrency; a free
 // instance of the kind in its range whose required file is present (the lowest such); and
 // MemAvailable, less one container of its kind per slot still starting and per start already
-// planned this round, at least one container of the kind plus the reserve.
+// planned this round, at least one container of the kind plus the reserve; and, when the lane
+// slice has a memory limit, its headroom less the same containers at least one container of the kind.
 func makePlan(in PlanInput) Plan {
 	starts, refusals := planStarts(in)
 	stops := planIdleStops(in)
@@ -234,6 +237,9 @@ func planStarts(in PlanInput) ([]Start, []Refusal) {
 			case in.MemAvailable < planned || in.MemAvailable-planned < container+in.ReserveBytes:
 				code, detail = "admission", fmt.Sprintf("MemAvailable %d bytes, less %d for starts in flight or planned, is below container %d + reserve %d",
 					in.MemAvailable, planned, container, in.ReserveBytes)
+			case in.Slice.Limited && (in.Slice.Headroom() < planned || in.Slice.Headroom()-planned < container):
+				code, detail = "slice_memory", fmt.Sprintf("%s, less %d for starts in flight or planned, is below container %d",
+					in.Slice, planned, container)
 			}
 			if code != "" {
 				// Every rule only tightens as the round's starts are planned, so a set refused here

@@ -259,6 +259,11 @@ func (l *Lane) replan() {
 		l.quietly("meminfo", "MemAvailable unreadable (%v); every start is refused until it reads", err)
 		mem = 0
 	}
+	slice, err := l.host.SliceMemory(l.cfg.Name)
+	if err != nil {
+		l.quietly("slice", "%s memory unreadable (%v); every start is refused until it reads", slice.Name, err)
+		slice = SliceMemory{Name: slice.Name, Limited: true}
+	}
 	instances := map[string]int{}
 	missing := map[slotRef]string{}
 	for kind, k := range l.cfg.Kinds {
@@ -290,7 +295,7 @@ func (l *Lane) replan() {
 		IdleStop:       time.Duration(l.cfg.IdleStopSec) * time.Second,
 		ContainerBytes: l.cfg.Admission.ContainerMemoryBytes, ReserveBytes: l.cfg.Admission.ReserveBytes,
 		OwnSlots: l.cfg.ownSlots(), KindContainerBytes: l.cfg.kindContainerBytes(),
-		MemAvailable: mem, Instances: instances, RequiresMissing: missing, Sets: sets, Occupied: occupied,
+		MemAvailable: mem, Slice: slice, Instances: instances, RequiresMissing: missing, Sets: sets, Occupied: occupied,
 		WarmMaxAge: time.Duration(l.cfg.WarmMaxAgeSec) * time.Second, UnitStarts: unitStarts,
 	})
 	for _, s := range plan.IdleStops {

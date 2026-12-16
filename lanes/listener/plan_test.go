@@ -52,6 +52,14 @@ func TestPlanStarts(t *testing.T) {
 	lowMem.MemAvailable = 5 * gib // below one container (4) + reserve (2)
 	twoFit := input(4, []SetStatus{set(repoA, kindCI, 3, 0)})
 	twoFit.MemAvailable = 10 * gib // 10-4=6 fits a second start (4+2), 6-4=2 does not fit a third
+	sliceFull := input(4, []SetStatus{set(repoA, kindCI, 3, 0)})
+	sliceFull.Slice = SliceMemory{Name: "example-ci.slice", Limited: true, Limit: 22 * gib, InUse: 19 * gib} // 3 left, below one container
+	sliceTwo := input(4, []SetStatus{set(repoA, kindCI, 3, 0)}, slot(repoA, kindCI, 4, PhaseStarting, 0))
+	sliceTwo.Slice = SliceMemory{Name: "example-ci.slice", Limited: true, Limit: 22 * gib, InUse: 11 * gib} // 11, less 4 starting, fits one more (7-4=3), not two
+	sliceOver := input(4, []SetStatus{set(repoA, kindCI, 1, 0)})
+	sliceOver.Slice = SliceMemory{Name: "example-ci.slice", Limited: true, Limit: 22 * gib, InUse: 23 * gib}
+	sliceUnlimited := input(4, []SetStatus{set(repoA, kindCI, 1, 0)})
+	sliceUnlimited.Slice = SliceMemory{Name: "example-ci.slice", InUse: 100 * gib}
 	noStore := input(4, []SetStatus{set(repoA, kindQAE, 1, 0)})
 	noStore.Instances = map[string]int{kindQAE: 1}
 	noStore.RequiresMissing = map[slotRef]string{{kindQAE, 1}: "/var/lib/example/store/auth.json"}
@@ -174,6 +182,28 @@ func TestPlanStarts(t *testing.T) {
 			in:       twoFit,
 			want:     []Start{{SetKey{repoA, kindCI}, 1}, {SetKey{repoA, kindCI}, 2}},
 			refusals: []string{repoA + " ci:admission"},
+		},
+		{
+			name:      "a slice near its memory limit refuses a start the host's MemAvailable would allow",
+			in:        sliceFull,
+			refusals:  []string{repoA + " ci:slice_memory"},
+			detailHas: "slice example-ci.slice holds 20401094656 bytes",
+		},
+		{
+			name:     "slice headroom counts slots still starting and starts already planned",
+			in:       sliceTwo,
+			want:     []Start{{SetKey{repoA, kindCI}, 1}},
+			refusals: []string{repoA + " ci:slice_memory"},
+		},
+		{
+			name:     "a slice already over its limit refuses without wrapping around",
+			in:       sliceOver,
+			refusals: []string{repoA + " ci:slice_memory"},
+		},
+		{
+			name: "a slice with no memory limit adds no check",
+			in:   sliceUnlimited,
+			want: []Start{{SetKey{repoA, kindCI}, 1}},
 		},
 		{
 			name: "min_runners keeps two warm for the organisation set with nothing assigned",

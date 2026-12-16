@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -335,6 +336,43 @@ func TestLaneAdmissionRefusalIsLoggedWithMemAvailable(t *testing.T) {
 	}
 	if n := strings.Count(h.log.all(), "admission"); n != 1 || !h.log.has("MemAvailable 3221225472 bytes") {
 		t.Errorf("admission logged %d times:\n%s", n, h.log.all())
+	}
+}
+
+func TestLaneSliceMemoryRefusalIsLogged(t *testing.T) {
+	h := newHarness(t, orgConfig())
+	h.host.slice = SliceMemory{Limited: true, Limit: 22 * gib, InUse: 20 * gib}
+	a := h.api(t, "example")
+	h.lane.addSet(SetKey{"example", kindCI}, 41, a)
+	h.lane.setAssigned(SetKey{"example", kindCI}, 2)
+	h.settle(t)
+	if started, _ := h.sys.calls(); len(started) != 0 {
+		t.Fatalf("started %v", started)
+	}
+	if !h.log.has("slice_memory") || !h.log.has("of its 23622320128 limit") {
+		t.Errorf("log:\n%s", h.log.all())
+	}
+	h.host.mu.Lock()
+	h.host.slice.InUse = 10 * gib // a job finished: the next round starts both
+	h.host.mu.Unlock()
+	h.settle(t)
+	if started, _ := h.sys.calls(); len(started) != 2 {
+		t.Errorf("after the slice freed up, started %v", started)
+	}
+}
+
+func TestLaneUnreadableSliceRefusesEveryStart(t *testing.T) {
+	h := newHarness(t, orgConfig())
+	h.host.sliceErr = errors.New("permission denied")
+	a := h.api(t, "example")
+	h.lane.addSet(SetKey{"example", kindCI}, 41, a)
+	h.lane.setAssigned(SetKey{"example", kindCI}, 1)
+	h.settle(t)
+	if started, _ := h.sys.calls(); len(started) != 0 {
+		t.Fatalf("started %v", started)
+	}
+	if !h.log.has("memory unreadable (permission denied)") {
+		t.Errorf("log:\n%s", h.log.all())
 	}
 }
 
