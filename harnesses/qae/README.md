@@ -460,10 +460,19 @@ qae-artifacts line of `.vibe-verifier-qae`.
   seen at every width, not only a criterion's end state, and its layout is measured at each one. After each
   resize it waits for two of the page's frames, at most a second: a page that stubs `requestAnimationFrame`
   draws none, and an unbounded wait held a consumer's explorers in their first screenshot until the job
-  timed out (2026-11-10). The whole capture also has a budget, 8 seconds a width: past it the window is put
-  back, the abandoned capture resizes nothing more, and `widths.jsonl` records the step as skipped, as it does
-  one a popup covers. A layout finding the audit was measuring then keeps the width it was measured at. So the
-  hook holds the explorer no longer than its budget and the window's put-back.
+  timed out (2026-11-10). The resize and screenshot also have a budget, 8 seconds a width: past it the window is
+  put back, the abandoned capture resizes nothing more, and `widths.jsonl` records the step as skipped, as it does
+  one a popup covers. The layout audit at that width has a limit of its own, 20 seconds: a consumer's list of
+  1,128 quotes (49,447 elements, a desktop table and its phone cards) spent most of a capture in the audit, and the
+  whole capture outlasted the budget, so the step lost its 375 pixel capture (2026-12-16). The page-scroll rule runs
+  first, alone (at most 2 seconds; it reads one box's widths before any element), then the whole audit, which stops
+  itself in the page at its limit (a page runs one script at a time, so an audit left running would hold the next
+  width's screenshot and the explorer's next action). Once one width's audit runs out, the widths after it get the
+  page-scroll rule alone, and a width whose screenshot runs out of time skips only itself. When the audit
+  runs out, its late findings are dropped, the capture stands, and `widths.jsonl` marks it `"audit": "page-scroll
+  only"`; `qae-artifacts` then names that step and width in a note that does not block, so a person sees which checks
+  did not run. A layout finding the audit was measuring keeps the width it was measured at. So the hook holds the explorer
+  no longer than those limits and the window's put-back.
 - A capture is skipped while a popup floats over the page: a visible, opaque menu, listbox or tooltip at least 8
   pixels a side that is, or sits within four levels of, an element positioned absolute or fixed (a dropdown's or
   tooltip's popper), outside any header or navigation landmark. The explorer's next action may need it, and a resize

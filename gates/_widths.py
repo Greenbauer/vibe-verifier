@@ -97,17 +97,12 @@ def screenshot_widths(root, log, captures, plain=frozenset()):
     screenshots that are not PNGs], whether every step screenshot showed a page that is not HTML). A screenshot whose
     digest is in `plain` showed such a page: its width counts for nothing, and a criterion of such steps alone is held
     to no width."""
-    stem, seen, findings, html, other = os.path.basename(log)[:-3], set(), [], False, False
-    for k in (m.group("k") for m in map(STEP_LINE.match, read(log).splitlines()) if m):
-        shot = os.path.join(root, "qae", "%s-step-%s.png" % (stem, k))
-        if not os.path.isfile(shot) or os.path.getsize(shot) == 0:
-            continue  # already a finding: the step has no screenshot
+    seen, findings, html, other = set(), [], False, False
+    for k, shot, digest in step_digests(root, log):
         size = png_size(shot)
         if size is None:
             findings.append(Finding("step %s's screenshot is not a PNG, so its width cannot be read" % k, relative(log, root)))
             continue
-        with open(shot, "rb") as handle:
-            digest = hashlib.sha256(handle.read()).hexdigest()
         if digest in plain:
             other = True
             continue
@@ -134,7 +129,44 @@ def widths_findings(root, widths, logs):
                                     "explorer to check the criterion's end state at each" % (
                                         " or ".join(map(str, missing)), ", ".join(map(str, sorted(seen))) or "none"),
                                     relative(log, root)))
-    return findings
+    return findings + partial_audits(root, logs)
+
+
+def partial_audits(root, logs):
+    """A note, never blocking, per step whose capture at a width the layout audit ran out of time on: the hook kept the
+    capture and checked only the page-scroll rule there (widths.js MEASURE_WAIT, `"audit": "page-scroll only"`), so a
+    person can see which steps the rest of the audit did not measure at that width."""
+    cut = page_scroll_only(root)
+    notes = []
+    for log in logs if cut else []:
+        for k, _, digest in step_digests(root, log):
+            for width in sorted(cut.get(digest, ())):
+                notes.append(Finding("step %s at %d pixels: the layout audit ran out of time, so only the page-scroll rule "
+                                     "was checked there (widths.jsonl \"audit\": \"page-scroll only\"); look at its "
+                                     "capture for overlap or clipping" % (k, width), relative(log, root), advisory=True))
+    return notes
+
+
+def page_scroll_only(root):
+    """{digest of an explorer screenshot: {width of each capture of it whose layout audit ran out of time}}."""
+    cut = {}
+    for entry in record_entries(root):
+        if entry.get("audit") == "page-scroll only" and isinstance(entry.get("shot"), str) and isinstance(entry.get("width"), int):
+            cut.setdefault(entry["shot"], set()).add(entry["width"])
+    return cut
+
+
+def step_digests(root, log):
+    """(k, path, sha256) of qae/<log stem>-step-k.png per `- step k:` line of `log` whose screenshot exists and is not
+    empty: the steps both the width check and the audit-limit note read, so they never disagree about which count
+    (a missing or empty screenshot is already screenshot_findings')."""
+    stem, found = os.path.basename(log)[:-3], []
+    for k in (m.group("k") for m in map(STEP_LINE.match, read(log).splitlines()) if m):
+        shot = os.path.join(root, "qae", "%s-step-%s.png" % (stem, k))
+        if os.path.isfile(shot) and os.path.getsize(shot):
+            with open(shot, "rb") as handle:
+                found.append((k, shot, hashlib.sha256(handle.read()).hexdigest()))
+    return found
 
 
 def width_list(text):

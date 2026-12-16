@@ -48,6 +48,11 @@ const read = name => fs.readFileSync(path.join(__dirname, name), "utf8");
 const RULES = ["ui-audit-page.js", "text-page.js", "row-page.js", "glyph-page.js", "name-page.js", "wrap-page.js", "overlap-page.js", "scroll-page.js", "gutter-page.js", "inset-page.js", "room-page.js", "squeeze-page.js", "field-page.js", "value-page.js", "icon-page.js"];
 const rules = RULES.map(read).join("\n");
 const script = `(() => {\n${rules}\nreturn audit();\n})()`;
+// The audit stopping itself `ms` after it starts (ui-audit-page.js `audit(deadline)`), for a captured width's limit.
+const scriptWithin = ms => `(() => {\n${rules}\nreturn audit(performance.now() + ${Number(ms) || 0});\n})()`;
+// The page-scroll rule alone (squeeze-page.js), with the audit's own finding shape, for a width whose full audit ran out
+// of time (widths.js MEASURE_WAIT): it reads one box's widths before it looks at any element.
+const pageScrollScript = `(() => {\n${rules}\nconst findings = [];\npageScrollRules((rule, el, detail, other) => findings.push({ rule, at: cssPath(el), text: shown(el), other: other ? shown(other) : undefined, detail }));\nreturn findings;\n})()`;
 // The controls icon-off-center screenshots, found by the same rule files.
 const iconScript = `(() => {\n${rules}\nreturn iconControls();\n})()`;
 const { decodePng, inkOffset, offCenter } = require("./ink.js");
@@ -75,16 +80,21 @@ function pageOf(url) {
 }
 
 // Runs the audit on the page and hands each finding not written before to `write`.
-async function record(page, write, written) {
+// `live()` false once the run stopped waiting for this audit (widths.js MEASURE_WAIT): its findings are then dropped,
+// and not marked written, so a later audit of the same page and width still records them. Resolves false when the
+// audit stopped itself at its deadline (scriptWithin), so the width capture knows the audit did not finish.
+async function record(page, write, written, audit = script, live = () => true) {
   // Read before the audit runs: the window may change under it (the width capture gives up and puts it back), and a
   // finding is labelled with the page and width it was measured at, not those after.
   const where = pageOf(page.url()), width = (page.viewportSize() || {}).width || null;
   let found;
   try {
-    found = await page.evaluate(script);
+    found = await page.evaluate(audit);
   } catch {
-    return;   // the tab navigated or closed mid-measure; the next load measures again
+    return true;   // the tab navigated or closed mid-measure; the next load measures again
   }
+  if (!found) return false;   // stopped at its deadline (ui-audit-page.js audit(deadline)): the caller is told
+  if (!live()) return true;   // abandoned: nothing is written or marked written
   for (const finding of found) {
     const key = JSON.stringify([where, width, finding.rule, finding.at]);
     if (written.has(key)) continue;
@@ -241,7 +251,8 @@ async function setUp(page) {
       .then(() => recordDark(page, write, written, measuredDark)).then(() => recordWide(page, write, written, measuredWide)), ms);
   };
   // The other widths the run asks for, captured after each of the explorer's screenshots (widths.js).
-  require("./widths.js").install(page, dir, measured => record(measured, write, written));
+  require("./widths.js").install(page, dir, (measured, live, ms) => record(measured, write, written, scriptWithin(ms), live),
+    measured => record(measured, write, written, pageScrollScript));
   page.on("load", () => soon(1000));
   page.on("framenavigated", frame => { if (frame === page.mainFrame()) soon(1000); });
   page.on("close", () => clearTimeout(timer));
@@ -282,6 +293,8 @@ exports.recordModals = recordModals;
 exports.iconScript = iconScript;
 exports.pageOf = pageOf;
 exports.script = script;
+exports.pageScrollScript = pageScrollScript;
+exports.scriptWithin = scriptWithin;
 exports.copyScript = copyScript;
 
 if (require.main === module) require("./ui-audit-shell.js").run(process.argv.slice(2));
