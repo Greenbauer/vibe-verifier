@@ -186,7 +186,8 @@ class Captures(unittest.TestCase):
         self.shoot("AC1-step-1")
         self.explorer.call("browser_close")
         self.explorer.close()
-        self.assertEqual([(entry.get("not_html"), entry.get("width")) for entry in self.record()], [("application/json", None)])
+        self.assertEqual([(entry.get("not_html"), entry.get("url"), entry.get("width")) for entry in self.record()],
+                         [("application/json", self.site.url + "/options.json", None)])
         self.assertFalse(Path(self.root, "widths").exists())
         Path(self.root, "qae", "AC1.md").write_text("- step 1: opened the form options -> JSON with every location\n")
         result = gate("qae-artifacts", self.repo, "--artifacts", self.root, "--widths", "1280,375")

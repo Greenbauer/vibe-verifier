@@ -26,6 +26,7 @@ function page({ popup = false, typed = false, trees = ["tree", "tree"], frames =
       : String(fn).includes("__vibeVerifierTyped") ? Promise.resolve(typed)
       : arg !== undefined ? Promise.resolve(popup) : frames ? Promise.resolve() : new Promise(() => {})),
     waitForTimeout: async () => {},
+    url: () => "https://site.example/api/options?recordId=7",
     // install() adds the typing tracker to every document, as Playwright's Page allows.
     addInitScript: async () => {},
     locator: () => ({ ariaSnapshot: async () => trees.shift() }),
@@ -73,7 +74,8 @@ test("a page that is not HTML (a JSON response) is never resized: its type is re
   const dir = temp(), tab = page({ type: "application/json" });
   await widths.capture(tab, tab.take, {}, Buffer.from("x"), { dir, wanted: [1280, 375] });
   assert.deepStrictEqual(tab.sizes, []);
-  assert.deepStrictEqual(record(dir), [{ shot: sha256("x"), not_html: "application/json" }]);
+  // The address without its query: what the gate finds in the run's network record.
+  assert.deepStrictEqual(record(dir), [{ shot: sha256("x"), not_html: "application/json", url: "https://site.example/api/options" }]);
 });
 
 test("an HTML page is still captured at each other width", async () => {

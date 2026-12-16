@@ -485,9 +485,11 @@ qae-artifacts line of `.vibe-verifier-qae`.
   page's end state is captured by the reload the explorer makes after a save, or by an earlier step of the criterion.
 - A page that is not an HTML document (`document.contentType` without "html", such as an API's JSON response the
   explorer opens to check a criterion about the API) is not resized: it has no layout to see at another width.
-  `widths.jsonl` records its type instead, `{"shot": "<digest>", "not_html": "application/json"}`, and
-  `qae-artifacts` holds a criterion whose step screenshots all showed such pages to no width; an HTML step in the
-  same criterion still needs its captures. Two large JSON responses of a consumer outlasted the capture's
+  `widths.jsonl` records its type and address (no query) instead, `{"shot": "<digest>", "not_html":
+  "application/json", "url": "<address>"}`, and `qae-artifacts` holds a criterion whose step screenshots all showed
+  such pages to no width; an HTML step in the same criterion still needs its captures. A record counts only when the
+  harness's network record (`network-*.log`) shows a request to its address, so a line alone, which anything that
+  writes under the evidence could add, exempts nothing. Two large JSON responses of a consumer outlasted the capture's
   time limit at 375 and the gate refused the criterion for it (2026-12-16).
 - A width a criterion names itself ("at 375 by 812, ...") is still the explorer's to walk: the captures stand in
   for the generic check of every criterion at every width, not for what a criterion asks.

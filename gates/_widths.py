@@ -12,6 +12,7 @@ import re
 from _acceptance import named_references, png_size
 from _contract import Finding
 from _refusals import read
+from _retry import REQUEST
 
 STEP_LINE = re.compile(r"^[ \t]*-[ \t]+step[ \t]+(?P<k>[0-9]+):", re.IGNORECASE)
 
@@ -38,18 +39,24 @@ def records(root):
 
 
 def not_html(root):
-    """{digest of an explorer screenshot of a page that is not an HTML document}: the hook records such a page's type
-    instead of capturing it (a JSON response, as Chrome shows one, has no layout to see at another width, and a large
-    one outlasted the capture's time limit: a consumer's API responses, 2026-12-16)."""
+    """{digest of an explorer screenshot of a page that is not an HTML document}: the hook records such a page's type and
+    address instead of capturing it (a JSON response, as Chrome shows one, has no layout to see at another width, and a
+    large one outlasted the capture's time limit: a consumer's API responses, 2026-12-16). A record counts only when the
+    run's network record (network-*.log, the harness's own) shows a request to its address, so a line alone, written by
+    anything else that writes under the evidence, exempts no criterion."""
+    requested = {re.split(r"[?#]", match.group("url"), maxsplit=1)[0]
+                 for path in glob.glob(os.path.join(root, "network-*.log"))
+                 for match in map(REQUEST.search, read(path).splitlines()) if match}
     found = set()
     for record in records(root):
         for line in read(record).splitlines() if os.path.isfile(record) else []:
             try:
                 entry = json.loads(line)
-                if isinstance(entry.get("not_html"), str) and isinstance(entry.get("shot"), str):
-                    found.add(entry["shot"])
-            except (ValueError, AttributeError):
+            except ValueError:
                 continue
+            if (isinstance(entry, dict) and isinstance(entry.get("not_html"), str) and isinstance(entry.get("shot"), str)
+                    and entry.get("url") in requested):
+                found.add(entry["shot"])
     return found
 
 
