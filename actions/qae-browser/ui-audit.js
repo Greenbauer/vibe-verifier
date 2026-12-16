@@ -49,10 +49,13 @@ const RULES = ["ui-audit-page.js", "text-page.js", "row-page.js", "glyph-page.js
 const rules = RULES.map(read).join("\n");
 const script = `(() => {\n${rules}\nreturn audit();\n})()`;
 // The audit stopping itself `ms` after it starts (ui-audit-page.js `audit(deadline)`), for a captured width's limit.
-const scriptWithin = ms => `(() => {\n${rules}\nreturn audit(performance.now() + ${Number(ms) || 0});\n})()`;
+// Both scripts a width capture runs first say they started (widths-audit.js START), so its stop ends only a script of
+// ours, never the page's own code it may be queued behind.
+const STARTED = 'typeof __vibeVerifierStarted === "function" && __vibeVerifierStarted("");';
+const scriptWithin = ms => `(() => {\n${STARTED}\n${rules}\nreturn audit(performance.now() + ${Number(ms) || 0});\n})()`;
 // The page-scroll rule alone (squeeze-page.js), with the audit's own finding shape, for a width whose full audit ran out
 // of time (widths.js MEASURE_WAIT): it reads one box's widths before it looks at any element.
-const pageScrollScript = `(() => {\n${rules}\nconst findings = [];\npageScrollRules((rule, el, detail, other) => findings.push({ rule, at: cssPath(el), text: shown(el), other: other ? shown(other) : undefined, detail }));\nreturn findings;\n})()`;
+const pageScrollScript = `(() => {\n${STARTED}\n${rules}\nconst findings = [];\npageScrollRules((rule, el, detail, other) => findings.push({ rule, at: cssPath(el), text: shown(el), other: other ? shown(other) : undefined, detail }));\nreturn findings;\n})()`;
 // The controls icon-off-center screenshots, found by the same rule files.
 const iconScript = `(() => {\n${rules}\nreturn iconControls();\n})()`;
 const { decodePng, inkOffset, offCenter } = require("./ink.js");

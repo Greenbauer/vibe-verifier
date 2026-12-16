@@ -26,21 +26,27 @@ async function within(promise, ms, late) {
 // audit still running there would hold the next width's screenshot and the explorer's next action. When a script of
 // ours still runs in the page past its wait anyway (a page that freezes its clock never reaches the deadline; one rule
 // group can run long), `stop` ends it from outside the page (stopper below).
+// How many of our scripts had signalled their start (stopper's `started`) before the next one is run: a stop sent later
+// ends only a script of ours that started after it.
+const started = stop => (typeof stop.started === "function" ? stop.started() : 0);
+
 async function audit(page, measure, quick, wait, stop = async () => {}) {
   if (quick) {
+    const mark = started(stop);
     const scroll = Promise.resolve().then(() => quick(page));
     scroll.catch(() => {});
-    if (await within(scroll, QUICK_WAIT, TIMED_OUT) === TIMED_OUT) await stop();   // the audit must not start late
+    if (await within(scroll, QUICK_WAIT, TIMED_OUT) === TIMED_OUT) await stop(mark);   // the audit must not start late
   }
   if (!measure) return { audit: "page-scroll only" };
   let live = true;
+  const mark = started(stop);
   const full = Promise.resolve().then(() => measure(page, () => live, wait));
   full.catch(() => {});   // abandoned when the wait runs out; it writes nothing after
   // `measure` resolves false when the audit stopped at its deadline in the page.
   const done = await within(full, wait + STOP_GRACE, TIMED_OUT);
   if (done !== TIMED_OUT && done !== false) return {};
   live = false;
-  if (done === TIMED_OUT) await stop();   // its in-page deadline did not hold (a frozen clock, a long rule group)
+  if (done === TIMED_OUT) await stop(mark);   // its in-page deadline did not hold (a frozen clock, a long rule group)
   return { audit: "page-scroll only" };
 }
 
@@ -50,20 +56,30 @@ async function audit(page, measure, quick, wait, stop = async () => {}) {
 // state and click handlers worked after. A browser that gives no session (not Chromium) gets a stop that does nothing,
 // and the in-page deadline alone.
 //
-// terminateExecution ends the current execution or, when none runs, the next one: sent to an idle page it would end the
-// page's own next handler, or the explorer's next action. So it is sent only while the page is busy: a no-op evaluate
-// goes first, on the same session, and an answer within BUSY_PROBE means nothing is running, so nothing is ended. When
-// the page is busy that evaluate waits behind the running script and runs right after it, so a termination that misses
-// the script (it ended just then) lands on our own no-op, never on the page's code; a second no-op sent after the
-// termination does the same when the first answered only just after BUSY_PROBE.
+// terminateExecution ends the current execution or, when none runs, the next one, and a busy page may be busy with its
+// own code while our script waits in its queue. So it is sent only while a script of ours runs: each one calls the
+// binding START as its first statement (ui-audit.js), which reaches us at once even while the script runs on (3 ms into
+// a busy script, in Chromium), and a stop ends nothing unless a start came after its `mark` (stop.started() before the
+// script was run). The app's own long task, with our script still queued behind it, sends no start, so it is never
+// ended. Then a no-op evaluate goes first, on the same session: an answer within BUSY_PROBE means our script already
+// finished and nothing runs. When busy, that no-op waits behind our script and runs right after it, and a second no-op
+// follows the termination, so a termination that finds nothing running lands on our own no-ops.
 const BUSY_PROBE = 500;
+const START = "__vibeVerifierStarted";
 function stopper(page) {
+  let starts = 0;
   const session = Promise.resolve()
     .then(() => (typeof page.context === "function" && page.context().newCDPSession ? page.context().newCDPSession(page) : null))
+    .then(async cdp => {
+      if (!cdp) return null;
+      cdp.on("Runtime.bindingCalled", event => { if (event.name === START) starts += 1; });
+      await cdp.send("Runtime.addBinding", { name: START });
+      return cdp;
+    })
     .catch(() => null);
-  return async () => {
+  const stop = async (mark = Infinity) => {
     const cdp = await session;
-    if (!cdp) return;
+    if (!cdp || !(starts > mark)) return;   // no session, or no script of ours started: the page is busy with its own
     const probe = Promise.resolve().then(() => cdp.send("Runtime.evaluate", { expression: "0" })).catch(() => {});
     if (await within(probe.then(() => "idle"), BUSY_PROBE, "busy") === "idle") return;
     await Promise.resolve().then(() => cdp.send("Runtime.terminateExecution")).catch(() => {});
@@ -72,6 +88,8 @@ function stopper(page) {
     const absorb = Promise.resolve().then(() => cdp.send("Runtime.evaluate", { expression: "0" })).catch(() => {});
     await within(Promise.all([probe, absorb]), STOP_GRACE);
   };
+  stop.started = () => starts;
+  return stop;
 }
 
-module.exports = { within, audit, stopper, TIMED_OUT, QUICK_WAIT, STOP_GRACE };
+module.exports = { within, audit, stopper, TIMED_OUT, QUICK_WAIT, STOP_GRACE, BUSY_PROBE, START };

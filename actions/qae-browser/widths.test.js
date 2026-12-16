@@ -252,16 +252,31 @@ test("install() wires the page's stop: an audit that hangs on an installed tab i
     const one = tab();
     let release;
     const blocked = new Promise(resolve => { release = resolve; });
-    one.context = () => ({ newCDPSession: async () => ({ send: async method => {   // a busy page: evaluate waits
-      sent.push(method);
-      if (method === "Runtime.terminateExecution") release();
-      if (method === "Runtime.evaluate") await blocked;
-      return {};
-    } }) });
-    widths.install(one, dir, async () => new Promise(() => {}), undefined, { measureBudget: 50 });   // an audit that never returns
+    let started;
+    one.context = () => ({ newCDPSession: async () => ({
+      on: (event, handler) => { if (event === "Runtime.bindingCalled") started = () => handler({ name: "__vibeVerifierStarted" }); },
+      send: async method => {   // a busy page: evaluate waits
+        sent.push(method);
+        if (method === "Runtime.terminateExecution") release();
+        if (method === "Runtime.evaluate") await blocked;
+        return {};
+      },
+    }) });
+    // An audit that says it started (as ui-audit.js's scripts do) and never returns.
+    widths.install(one, dir, async () => { started(); return new Promise(() => {}); }, undefined, { measureBudget: 50 });
     await one.screenshot();   // the explorer's screenshot, through the hook install() set up
     assert.ok(sent.includes("Runtime.terminateExecution"), sent.join(", "));
   } finally {
     delete process.env.VV_QAE_WIDTHS;
   }
+});
+
+test("a capture whose page-scroll rule and audit both hang, each then stopped, is still kept: the stops are in its time", async () => {
+  // Each stop may take a busy probe and a grace (widths-audit.js); the capture's limit counts both.
+  const dir = temp();
+  const hang = async () => new Promise(() => {});
+  const stop = async () => new Promise(resolve => setTimeout(resolve, 1200));
+  await widths.capture(page(), page().take, {}, Buffer.from("x"), { dir, wanted: [1280, 375], budget: 100, measureBudget: 50,
+    quick: hang, measure: hang, stop });
+  assert.deepStrictEqual(record(dir).map(line => [line.width, line.audit, line.skipped]), [[375, "page-scroll only", undefined]]);
 });

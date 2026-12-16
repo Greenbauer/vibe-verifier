@@ -38,7 +38,7 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const { within, audit, stopper, TIMED_OUT, QUICK_WAIT, STOP_GRACE } = require("./widths-audit.js");
+const { within, audit, stopper, TIMED_OUT, QUICK_WAIT, STOP_GRACE, BUSY_PROBE } = require("./widths-audit.js");
 
 const WRAPPED = Symbol.for("vibe-verifier.widths");
 const RECORD = "widths.jsonl";
@@ -191,7 +191,7 @@ async function capture(page, take, options, shot, { dir, wanted, measure, quick,
   const run = { over: false, taken: [] };
   const work = captures(page, take, options, { dir, digest, others, size, measure, quick, stop, budget, measureBudget, run });
   work.catch(() => {});   // a failure after the budget ran out has no one left to tell
-  const each = budget + (measure ? measureBudget + STOP_GRACE + (quick ? QUICK_WAIT : 0) : 0);
+  const each = widthLimit({ budget, measureBudget, measure, quick, stop });
   const done = await within(work, each * others.length, TIMED_OUT);
   if (done === TIMED_OUT || done.over) {
     run.over = true;   // the abandoned capture resizes nothing more: the explorer has the page back
@@ -203,6 +203,14 @@ async function capture(page, take, options, shot, { dir, wanted, measure, quick,
     return;
   }
   for (const one of done.taken) write({ shot: digest, ...one, disturbed: done.disturbed });
+}
+
+// The most one width may take: its screenshot `budget`, then the audit's limit and grace, the page-scroll rule's, and a
+// stop (stopper) after each of those two, a busy probe and a grace at most.
+function widthLimit({ budget, measureBudget, measure, quick, stop }) {
+  if (!measure) return budget;
+  const stops = stop ? (BUSY_PROBE + STOP_GRACE) * (quick ? 2 : 1) : 0;
+  return budget + measureBudget + STOP_GRACE + (quick ? QUICK_WAIT : 0) + stops;
 }
 
 // The captures themselves, stopped between steps once `run.over` says the budget ran out.
