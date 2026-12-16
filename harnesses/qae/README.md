@@ -465,7 +465,10 @@ qae-artifacts line of `.vibe-verifier-qae`.
   one a popup covers. The layout audit at that width has a limit of its own, 20 seconds: a consumer's list of
   1,128 quotes (49,447 elements, a desktop table and its phone cards) spent most of a capture in the audit, and the
   whole capture outlasted the budget, so the step lost its 375 pixel capture (2026-12-16). The page-scroll rule runs
-  first, alone (at most 2 seconds; it reads one box's widths before any element), then the whole audit. When the audit
+  first, alone (at most 2 seconds; it reads one box's widths before any element), then the whole audit, which stops
+  itself in the page at its limit (a page runs one script at a time, so an audit left running would hold the next
+  width's screenshot and the explorer's next action). Once one width's audit runs out, the widths after it get the
+  page-scroll rule alone, and a width whose screenshot runs out of time skips only itself. When the audit
   runs out, its late findings are dropped, the capture stands, and `widths.jsonl` marks it `"audit": "page-scroll
   only"`; `qae-artifacts` then names that step and width in a note that does not block, so a person sees which checks
   did not run. A layout finding the audit was measuring keeps the width it was measured at. So the hook holds the explorer

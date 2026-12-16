@@ -174,13 +174,13 @@ test("an audit that outlasts its limit keeps the capture, runs the page-scroll r
   // A consumer's list of 1,128 quotes (49,447 elements, 2026-12-16): the full audit at 375 took most of the capture's
   // time, and the whole capture outlasted its limit, so the step had no 375 pixel capture.
   const dir = temp(), tab = page(), written = [], quick = [];
-  const slow = async (p, live) => {
-    await new Promise(resolve => setTimeout(resolve, 300));
+  const slow = async (p, live) => {   // ignores its deadline: past the limit and its grace, it is abandoned
+    await new Promise(resolve => setTimeout(resolve, 1300));
     if (live()) written.push(p.viewportSize().width);
   };
   await widths.capture(tab, tab.take, {}, Buffer.from("x"), { dir, wanted: [1280, 375], budget: 1000, measureBudget: 50,
     measure: slow, quick: async p => quick.push(p.viewportSize().width) });
-  await new Promise(resolve => setTimeout(resolve, 400));   // the abandoned audit has finished
+  await new Promise(resolve => setTimeout(resolve, 400));   // the abandoned audit has finished, after the capture
   assert.deepStrictEqual(record(dir).map(line => [line.width, line.audit]), [[375, "page-scroll only"]]);
   assert.ok(fs.existsSync(path.join(dir, record(dir)[0].file)), "the 375 pixel capture was kept");
   assert.deepStrictEqual(quick, [375]);
@@ -195,4 +195,30 @@ test("the page-scroll rule runs before the whole audit, and an audit within its 
     measure: async () => order.push("audit"), quick: async () => order.push("page-scroll") });
   assert.deepStrictEqual(record(dir).map(line => [line.width, line.audit]), [[375, undefined]]);
   assert.deepStrictEqual(order, ["page-scroll", "audit"]);
+});
+
+test("an audit that stops itself at its deadline marks the capture, and the widths after it get the page-scroll rule alone", async () => {
+  // A page runs one script at a time: a full audit at each later width would run out again and hold every screenshot.
+  const dir = temp(), tab = page(), audits = [], quick = [];
+  await widths.capture(tab, tab.take, {}, Buffer.from("x"), { dir, wanted: [1280, 768, 375], measureBudget: 50,
+    measure: async (p, live, ms) => { audits.push([p.viewportSize().width, ms]); return false; },
+    quick: async p => quick.push(p.viewportSize().width) });
+  assert.deepStrictEqual(audits, [[768, 50]], "the audit is told its limit, and runs at the first width only");
+  assert.deepStrictEqual(quick, [768, 375]);
+  assert.deepStrictEqual(record(dir).map(line => [line.width, line.audit]), [[768, "page-scroll only"], [375, "page-scroll only"]]);
+});
+
+test("a later width that runs out of time skips only itself: the widths captured before it stand", async () => {
+  const dir = temp(), tab = page();
+  let shots = 0;
+  const take = async function () {   // the second capture's screenshot never comes back in time
+    shots += 1;
+    if (shots === 2) await new Promise(resolve => setTimeout(resolve, 400));
+    return Buffer.from(`shot ${shots}`);
+  };
+  await widths.capture(tab, take, {}, Buffer.from("x"), { dir, wanted: [1280, 768, 375], budget: 100 });
+  const lines = record(dir);
+  assert.deepStrictEqual(lines.map(line => line.width || line.skipped), [768, "the capture took longer than 100 ms a width"]);
+  assert.ok(fs.existsSync(path.join(dir, lines[0].file)), "the 768 pixel capture was kept");
+  assert.strictEqual(tab.sizes[tab.sizes.length - 1], 1280, "the window is put back");
 });

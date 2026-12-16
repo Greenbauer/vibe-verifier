@@ -62,6 +62,8 @@ const CAPTURE_WAIT = 8000;
 // audit did not measure.
 const MEASURE_WAIT = 20000;
 const QUICK_WAIT = 2000;
+// How long past MEASURE_WAIT the audit is waited for: it checks its deadline between rule groups, so one group may run on.
+const STOP_GRACE = 1000;
 const TIMED_OUT = Symbol("timed out");
 // A popup the explorer's next action may be about to use, which a resize could close: a menu, listbox or tooltip that
 // shows and floats over the page (it, or a wrapper up to FLOAT_DEPTH levels above, is positioned absolute or fixed, as
@@ -199,15 +201,17 @@ async function capture(page, take, options, shot, { dir, wanted, measure, quick,
     write({ shot: digest, skipped: "a text field held unsent input" });
     return;
   }
-  const run = { over: false };
+  const run = { over: false, taken: [] };
   const work = captures(page, take, options, { dir, digest, others, size, measure, quick, budget, measureBudget, run });
   work.catch(() => {});   // a failure after the budget ran out has no one left to tell
-  const each = budget + (measure ? measureBudget + (quick ? QUICK_WAIT : 0) : 0);
+  const each = budget + (measure ? measureBudget + STOP_GRACE + (quick ? QUICK_WAIT : 0) : 0);
   const done = await within(work, each * others.length, TIMED_OUT);
   if (done === TIMED_OUT || done.over) {
     run.over = true;   // the abandoned capture resizes nothing more: the explorer has the page back
     await page.setViewportSize(size).catch(() => {});
     await settle(page).catch(() => {});   // laid out at its own width again before the explorer's next action
+    // The widths captured before the one that ran out stand; the rest are skipped.
+    for (const one of run.taken) write({ shot: digest, ...one });
     write({ shot: digest, skipped: "the capture took longer than %d ms a width".replace("%d", budget) });
     return;
   }
@@ -217,7 +221,8 @@ async function capture(page, take, options, shot, { dir, wanted, measure, quick,
 // The captures themselves, stopped between steps once `run.over` says the budget ran out.
 async function captures(page, take, options, { dir, digest, others, size, measure, quick, budget, measureBudget, run }) {
   const before = await tree(page);
-  const taken = [];
+  const taken = run.taken;
+  let full = Boolean(measure);   // false once one width's audit ran out: the rest get the page-scroll rule alone
   try {
     for (const width of others) {
       if (run.over) break;
@@ -234,7 +239,8 @@ async function captures(page, take, options, { dir, digest, others, size, measur
       const file = `widths/${digest.slice(0, 16)}-${width}.png`;
       fs.mkdirSync(path.join(dir, "widths"), { recursive: true });
       fs.writeFileSync(path.join(dir, file), image);
-      const audited = measure ? await audit(page, measure, quick, measureBudget) : {};
+      const audited = measure ? await audit(page, full ? measure : null, quick, measureBudget) : {};
+      if (audited.audit) full = false;
       taken.push({ width, file, ...audited });
     }
   } finally {
@@ -247,19 +253,24 @@ async function captures(page, take, options, { dir, digest, others, size, measur
 }
 
 // The layout audit of `page` at a captured width: first its page-scroll rule alone (`quick`, within QUICK_WAIT), then
-// the whole audit within `wait` ms. {} when the whole audit finished; when it ran out, its late findings are dropped and
+// the whole audit (`measure`, null after an earlier width's ran out), told to stop itself in the page `wait` ms on
+// and waited for a second more. {} when the whole audit finished; otherwise its late findings are dropped and
 // {audit: "page-scroll only"}. The page-scroll rule runs first because a page runs one script at a time: started after
-// an audit that ran out, it would wait behind it.
+// an audit that ran out, it would wait behind it. The audit stops in the page, not only here, for the same reason: an
+// audit still running there would hold the next width's screenshot and the explorer's next action.
 async function audit(page, measure, quick, wait) {
   if (quick) {
     const scroll = Promise.resolve().then(() => quick(page));
     scroll.catch(() => {});
     await within(scroll, QUICK_WAIT);
   }
+  if (!measure) return { audit: "page-scroll only" };
   let live = true;
-  const full = Promise.resolve().then(() => measure(page, () => live));
+  const full = Promise.resolve().then(() => measure(page, () => live, wait));
   full.catch(() => {});   // abandoned when the wait runs out; it writes nothing after
-  if (await within(full, wait, TIMED_OUT) !== TIMED_OUT) return {};
+  // `measure` resolves false when the audit stopped at its deadline in the page.
+  const done = await within(full, wait + STOP_GRACE, TIMED_OUT);
+  if (done !== TIMED_OUT && done !== false) return {};
   live = false;
   return { audit: "page-scroll only" };
 }

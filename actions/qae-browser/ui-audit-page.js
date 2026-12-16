@@ -258,7 +258,9 @@ function spinnerRules(add) {
   }
 }
 
-function audit() {
+// `deadline` (performance.now() time) stops the audit between rule groups once passed, returning null: a captured
+// width's audit that ran out of time (widths.js MEASURE_WAIT) must not keep the page's one script thread busy after it.
+function audit(deadline = Infinity) {
   const findings = [], seen = new Set();
   const add = (rule, el, detail, other) => {
     const key = [rule, cssPath(el), other ? cssPath(other) : ""].join("|");
@@ -269,25 +271,31 @@ function audit() {
   const all = [...document.querySelectorAll(CONTROL + ", input[type=checkbox], input[type=radio]")].map(asSeen);
   const controls = [...new Set(all)].filter(el => el && visible(el) && !el.parentElement.closest(CONTROL));   // a control inside a control is part of it
   const rect = new Map(controls.map(el => [el, el.getBoundingClientRect()]));
-  rowRules(add, controls, rect);
-  stackRules(add, controls, rect);
-  fieldRules(add);
-  edgeRules(add, controls, rect);
-  spinnerRules(add);
-  copyRules(add);
-  clippedValueRules(add);
-  glyphRules(add);
-  labelRules(add);
-  nameRules(add);
-  wrapRules(add);
-  numberRules(add);
-  overlapRules(add);
-  scrollRules(add);
-  gutterRules(add);
-  insetRules(add);
-  roomRules(add);
-  squeezedRules(add);
-  crampedRules(add);
+  const groups = [
+    () => rowRules(add, controls, rect),
+    () => stackRules(add, controls, rect),
+    () => fieldRules(add),
+    () => edgeRules(add, controls, rect),
+    () => spinnerRules(add),
+    () => copyRules(add),
+    () => clippedValueRules(add),
+    () => glyphRules(add),
+    () => labelRules(add),
+    () => nameRules(add),
+    () => wrapRules(add),
+    () => numberRules(add),
+    () => overlapRules(add),
+    () => scrollRules(add),
+    () => gutterRules(add),
+    () => insetRules(add),
+    () => roomRules(add),
+    () => squeezedRules(add),
+    () => crampedRules(add),
+  ];
+  for (const group of groups) {
+    if (deadline < Infinity && performance.now() > deadline) return null;
+    group();
+  }
   return findings;
 }
 
