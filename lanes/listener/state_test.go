@@ -268,6 +268,18 @@ func TestSliceMemoryReadsTheSlice(t *testing.T) {
 	}
 }
 
+func TestSliceMemoryCountsMappedShmemOnce(t *testing.T) {
+	root := t.TempDir()
+	// 600 of shmem mapped from tmpfs: on the anon LRU, so in current and in file_mapped but not cache
+	writeSlice(t, root, map[string]string{"memory.high": "2000\n", "memory.current": "1000\n",
+		"memory.stat": "active_file 100\ninactive_file 100\nshmem 600\nfile_mapped 650\n"})
+	m, err := hostFiles{cgroupRoot: root}.SliceMemory("box-ci")
+	// 1000 less the 200 of cache, plus at most that 200 back: never more than current
+	if err != nil || m.InUse != 1000 {
+		t.Errorf("SliceMemory = %+v, %v; want InUse 1000", m, err)
+	}
+}
+
 func TestSliceMemoryFallsBackToMemoryMax(t *testing.T) {
 	root := t.TempDir()
 	writeSlice(t, root, map[string]string{"memory.high": "max\n", "memory.max": "3000\n", "memory.current": "1000\n", "memory.stat": sliceStat})

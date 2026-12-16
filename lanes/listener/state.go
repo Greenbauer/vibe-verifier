@@ -401,7 +401,7 @@ type SliceMemory struct {
 	Name    string
 	Limited bool
 	Limit   uint64 // memory.high, else memory.max
-	InUse   uint64 // memory.current less page cache (active_file, inactive_file), plus file_mapped
+	InUse   uint64 // memory.current less page cache (active_file, inactive_file), plus its mapped part (file_mapped)
 }
 
 // Headroom is how far InUse is below the limit, 0 at or above it.
@@ -470,8 +470,10 @@ func (h hostFiles) SliceMemory(lane string) (SliceMemory, error) {
 	if err != nil {
 		return m, err
 	}
-	cache := stat["active_file"] + stat["inactive_file"]
-	m.InUse = current - min(current, cache) + stat["file_mapped"]
+	// file_mapped also counts mapped shmem (tmpfs, /dev/shm), which sits on the anon LRU and so is
+	// still in current: only the mapped part of the cache taken out is added back.
+	cache := min(current, stat["active_file"]+stat["inactive_file"])
+	m.InUse = current - cache + min(stat["file_mapped"], cache)
 	return m, nil
 }
 

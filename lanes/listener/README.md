@@ -209,7 +209,8 @@ rule gets no more starts that round. Every start must keep all of:
    systemd nests it on dashes): its limit (`memory.high`, else `memory.max`) less what its jobs
    hold, less one container of its kind for each slot still starting and each start already planned
    this round, at least one container of the kind. What its jobs hold is `memory.current` less page
-   cache (`active_file`, `inactive_file`) plus `file_mapped`: plain cache is dropped without harm,
+   cache (`active_file`, `inactive_file`) plus the mapped part of that cache (`file_mapped`, at most
+   the cache taken out, since it also counts mapped shmem that `memory.current` already holds): plain cache is dropped without harm,
    but mapped cache is the program files the jobs run, and dropping that is what stalls a slice at
    its cap (each page fault reads the file back from disk; on 2026-12-16 one lane's full slice
    spent 73% of its time waiting on disk and GitHub dropped every runner in it). A slice with no
