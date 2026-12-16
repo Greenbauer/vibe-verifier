@@ -269,3 +269,25 @@ test("the shell form refuses no URL or a width that is not a number", () => {
     assert.match(run.stderr, /^usage: /);
   }
 });
+
+test("an audit told its deadline stops in the page between rule groups once it has passed, and finds nothing after", () => {
+  // widths.js MEASURE_WAIT: an audit left running in the page would hold the next width's screenshot.
+  const vm = require("node:vm");
+  const page = { querySelectorAll: () => [], createElement: () => ({ getContext: () => ({ measureText: () => ({ width: 0 }) }) }),
+    documentElement: { clientWidth: 1280, clientHeight: 900 } };
+  let now = 0;
+  const clock = { now: () => (now += 10) };   // each reading 10 ms later: the deadline passes before the second group
+  assert.strictEqual(vm.runInNewContext(hook.scriptWithin(5), { document: page, getComputedStyle: () => ({}), performance: clock }), null);
+  assert.strictEqual(JSON.stringify(vm.runInNewContext(hook.scriptWithin(1e9), { document: page, getComputedStyle: () => ({}), performance: clock })), "[]");
+});
+
+test("record() says false for an audit that stopped at its deadline, and an abandoned audit writes nothing and marks nothing", async () => {
+  const finding = { rule: "text-overlap", at: "main > p", detail: "x" };
+  const tab = found => ({ url: () => "https://site.example/quotes", viewportSize: () => ({ width: 375 }), evaluate: async () => found });
+  const lines = [], written = new Set();
+  assert.strictEqual(await hook.record(tab(null), line => lines.push(line), written, hook.script, () => true), false);
+  assert.notStrictEqual(await hook.record(tab([finding]), line => lines.push(line), written, hook.script, () => false), false);
+  assert.deepStrictEqual([lines, [...written]], [[], []], "a later audit of the same page and width can still record it");
+  await hook.record(tab([finding]), line => lines.push(line), written, hook.script, () => true);
+  assert.deepStrictEqual(lines.map(line => [line.rule, line.width]), [["text-overlap", 375]]);
+});
