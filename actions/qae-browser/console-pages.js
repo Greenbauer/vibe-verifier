@@ -33,8 +33,11 @@
 //
 //     12. [GET] https://site.example/api/items?page=2 => [500] Internal Server Error
 //     13. [GET] https://site.example/logo.svg => [FAILED] net::ERR_ABORTED
+//     14. [GET] https://site.example/api/options => [200] OK {application/json}
 //
-// That tool lists only what the tab requested since its page last loaded, and only when the explorer
+// A page load answered with a type that is not HTML (line 14) carries that type after the status, for the widths gate.
+//
+// playwright-mcp's tool lists only what the tab requested since its page last loaded, and only when the explorer
 // asks: in a sample of 7,485 page visits across subscribed repositories (2026-11-09), a record was taken
 // on 32% of them. This record holds every page's, static requests included, without a call. The numbers
 // count the run's requests, one process serving every tab, so no two lines of the file share one. The
@@ -120,12 +123,21 @@ const listed = new WeakSet();
 // The line browser_network_requests would write for `request` (renderRequestLine in its bundle, @playwright/mcp
 // 0.0.81), numbered for the run; undefined for one already written, one that is not http(s), and one that has
 // neither an answer nor a failure yet.
+// A page load's media type when it is not HTML, as " {application/json}" after the status: the widths gate
+// (gates/_widths.py) accepts the widths hook's record of a page that is not HTML only for an address whose own load the
+// network record shows answered that way. Nothing for any other request, or for an HTML page.
+function documentType(request, got) {
+  if (!request.isNavigationRequest?.()) return "";
+  const type = String((got.headers?.() || {})["content-type"] || "").split(";")[0].trim().toLowerCase();
+  return type && !/html/.test(type) && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(type) ? ` {${type}}` : "";
+}
+
 function networkLine(request) {
   if (listed.has(request) || !/^https?:/.test(request.url())) return undefined;
   const got = request.existingResponse(), failure = got ? null : request.failure();
   if (!got && !failure) return undefined;
   listed.add(request);
-  const outcome = got ? `[${got.status()}] ${got.statusText()}` : `[FAILED] ${failure.errorText || "Unknown error"}`;
+  const outcome = got ? `[${got.status()}] ${got.statusText()}${documentType(request, got)}` : `[FAILED] ${failure.errorText || "Unknown error"}`;
   return `${++requestCount}. [${request.method().toUpperCase()}] ${request.url()} => ${outcome}`;
 }
 

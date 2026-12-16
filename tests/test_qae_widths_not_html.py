@@ -35,7 +35,7 @@ class NotHtml(unittest.TestCase):
             record.write(json.dumps({"shot": digest, "not_html": "application/json", "url": url}) + "\n")
         if requested:
             with open(Path(self.root, "network-1-pages.log"), "a") as network:
-                network.write("%d. [GET] %s?recordId=7 => [200] \n" % (int(shot[-1]), url))
+                network.write("%d. [GET] %s?recordId=7 => [200] OK {application/json}\n" % (int(shot[-1]), url))
 
     def run_gate(self):
         return gate("qae-artifacts", self.repo, "--artifacts", self.root, "--widths", "1280,375")
@@ -55,6 +55,16 @@ class NotHtml(unittest.TestCase):
         # A line alone, written by anything else that writes under the evidence, is not the hook's word.
         self.not_html("AC2-step-1", requested=False)
         self.not_html("AC2-step-2", url="https://site.example/", requested=False)
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("qae/AC2.md: no step screenshot 375 pixels wide (its widths: 1280)", result.stdout)
+
+    def test_a_record_naming_a_page_the_run_loaded_as_html_exempts_nothing(self):
+        # The address was loaded, but as an HTML page: a line naming it is not the hook's record of a JSON page.
+        with open(Path(self.root, "network-1-pages.log"), "a") as network:
+            network.write("1. [GET] https://site.example/ => [200] OK\n2. [GET] https://site.example/list => [200] OK {text/html}\n")
+        self.not_html("AC2-step-1", url="https://site.example/", requested=False)
+        self.not_html("AC2-step-2", url="https://site.example/list", requested=False)
         result = self.run_gate()
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("qae/AC2.md: no step screenshot 375 pixels wide (its widths: 1280)", result.stdout)

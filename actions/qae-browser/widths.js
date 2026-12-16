@@ -31,7 +31,7 @@
 // another width, so it is not resized: its type and address are recorded instead,
 // {"shot": "<sha256>", "not_html": "application/json", "url": "https://site.example/api/items"}, and the gate holds a
 // criterion whose steps all showed such pages to no width, for a record whose address the run's network record
-// (console-pages.js) shows was requested. Resizing one was no check, and a large
+// (console-pages.js) shows loaded as a page answered with a type that is not HTML. Resizing one was no check, and a large
 // one outlasted CAPTURE_WAIT and was refused for a missing 375 pixel capture (a consumer, 2026-12-16).
 //
 // Never the explorer's problem: anything that fails here leaves the explorer's screenshot as it was taken.

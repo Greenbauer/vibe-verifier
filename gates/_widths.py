@@ -14,6 +14,10 @@ from _contract import Finding
 from _refusals import read
 from _retry import REQUEST
 
+# A page load the harness's network record (actions/qae-browser/console-pages.js) shows answered with a media type that
+# is not HTML: "12. [GET] https://site.example/api/items => [200] OK {application/json}".
+NOT_HTML_LOAD = re.compile(r"=> \[[0-9]{3}\][^{}]* \{(?![^}]*html)[a-z0-9.+-]+/[a-z0-9.+-]+\}\s*$")
+
 STEP_LINE = re.compile(r"^[ \t]*-[ \t]+step[ \t]+(?P<k>[0-9]+):", re.IGNORECASE)
 
 
@@ -42,22 +46,34 @@ def not_html(root):
     """{digest of an explorer screenshot of a page that is not an HTML document}: the hook records such a page's type and
     address instead of capturing it (a JSON response, as Chrome shows one, has no layout to see at another width, and a
     large one outlasted the capture's time limit: a consumer's API responses, 2026-12-16). A record counts only when the
-    run's network record (network-*.log, the harness's own) shows a request to its address, so a line alone, written by
-    anything else that writes under the evidence, exempts no criterion."""
-    requested = {re.split(r"[?#]", match.group("url"), maxsplit=1)[0]
-                 for path in glob.glob(os.path.join(root, "network-*.log"))
-                 for match in map(REQUEST.search, read(path).splitlines()) if match}
-    found = set()
+    run's network record (network-*.log, the harness's own) shows its address loaded as a page answered with a type
+    that is not HTML: a line naming an ordinary page the run loaded exempts no criterion."""
+    loaded = not_html_loads(root)
+    return {entry["shot"] for entry in record_entries(root)
+            if isinstance(entry.get("not_html"), str) and isinstance(entry.get("shot"), str) and entry.get("url") in loaded}
+
+
+def not_html_loads(root):
+    """The addresses, without query or fragment, the run's network record shows loaded as pages answered with a type
+    that is not HTML."""
+    return {re.split(r"[?#]", match.group("url"), maxsplit=1)[0]
+            for path in glob.glob(os.path.join(root, "network-*.log"))
+            for line in read(path).splitlines()
+            for match in [REQUEST.search(line)] if match and NOT_HTML_LOAD.search(line)}
+
+
+def record_entries(root):
+    """Each JSON object line of the run's widths.jsonl records."""
+    entries = []
     for record in records(root):
         for line in read(record).splitlines() if os.path.isfile(record) else []:
             try:
                 entry = json.loads(line)
             except ValueError:
                 continue
-            if (isinstance(entry, dict) and isinstance(entry.get("not_html"), str) and isinstance(entry.get("shot"), str)
-                    and entry.get("url") in requested):
-                found.add(entry["shot"])
-    return found
+            if isinstance(entry, dict):
+                entries.append(entry)
+    return entries
 
 
 def record_captures(root, record):

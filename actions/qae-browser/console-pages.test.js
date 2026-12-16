@@ -260,3 +260,15 @@ test("a record id is a UUID, 24 hex digits or a ULID, as a path segment", () => 
     [id(1), "507f1f77bcf86cd799439011", "01ARZ3NDEKTSV4RRFFQ69G5FAV"]);
   assert.deepStrictEqual(hook.recordIds("not a url"), []);
 });
+
+test("a page load answered with a type that is not HTML names it after the status; any other request does not", () => {
+  const request = (url, navigation, type) => {
+    const got = { status: () => 200, statusText: () => "OK", headers: () => (type ? { "content-type": type } : {}) };
+    return { url: () => url, method: () => "get", isNavigationRequest: () => navigation, existingResponse: () => got };
+  };
+  const line = (...args) => hook.networkLine(request(...args)).replace(/^[0-9]+\. /, "");
+  assert.strictEqual(line("https://a.example/api/options", true, "application/json; charset=utf-8"),
+    "[GET] https://a.example/api/options => [200] OK {application/json}");
+  assert.strictEqual(line("https://a.example/", true, "text/html; charset=utf-8"), "[GET] https://a.example/ => [200] OK");
+  assert.strictEqual(line("https://a.example/api/items", false, "application/json"), "[GET] https://a.example/api/items => [200] OK");
+});
