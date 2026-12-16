@@ -15,7 +15,9 @@ from helpers import make_repo
 from test_qae_console_pages import Explorer, Server
 from test_qae_widths_live import UI_AUDIT
 
-ROWS = 5000
+# Near that list's 1,128 rows. 5,000 (10,000 with the cards) outlasted playwright-mcp's own 5 second screenshot on the CI
+# runner, before the hook ever ran.
+ROWS = 1500
 # A desktop table and its phone cards, ROWS each. At 375 a card's 600 pixel code line makes the page scroll sideways.
 TALL = ("<title>site</title><style>.cards{display:none}@media (max-width:767px){table{display:none}.cards{display:block}}"
         ".code{display:block;width:600px}</style><main><h1>Snapshots</h1><table><tbody>"
