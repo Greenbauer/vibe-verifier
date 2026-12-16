@@ -204,10 +204,24 @@ rule gets no more starts that round. Every start must keep all of:
    starting (its memory is not in use yet) and each start already planned this round, at least
    one container of the kind (`kinds.wait.container_memory_bytes` for a wait start,
    `admission.container_memory_bytes` otherwise) plus `reserve_bytes`. An unreadable meminfo
-   refuses every start.
+   refuses every start;
+6. room in the lane's own slice (`<name>.slice`, at `/sys/fs/cgroup/<a>.slice/<a-b>.slice/...`, as
+   systemd nests it on dashes): its limit (`memory.high`, else `memory.max`) less what its jobs
+   hold, less one container of its kind for each slot still starting and each start already planned
+   this round, at least one container of the kind. What its jobs hold is `memory.current` less page
+   cache (`active_file`, `inactive_file`) plus the mapped part of that cache (`file_mapped`, at most
+   the cache taken out, since it also counts mapped shmem that `memory.current` already holds): plain cache is dropped without harm,
+   but mapped cache is the program files the jobs run, and dropping that is what stalls a slice at
+   its cap (each page fault reads the file back from disk; on 2026-12-16 one lane's full slice
+   spent 73% of its time waiting on disk and GitHub dropped every runner in it). A slice with no
+   limit, or no cgroup yet (systemd makes it with its first unit), adds no check; an unreadable one
+   refuses every start. The machine's `MemAvailable` (rule 5) cannot see this: it counts memory
+   free outside the slice. The rule is re-read every round (`reconcileEvery`), so a refused job
+   starts as soon as finishing jobs free the room.
 
 Demand a round cannot meet is logged with the rule that refused it (and `MemAvailable` for the
-admission rule), at most once a minute per set and rule, and met by a later round.
+admission rule, the slice's limit and holding for `slice_memory`), at most once a minute per set
+and rule, and met by a later round.
 
 ## Logging
 

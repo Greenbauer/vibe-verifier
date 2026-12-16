@@ -206,7 +206,9 @@ lane: `MemoryMax`, `MemoryHigh`, `CPUQuota`, `CPUWeight`. systemd nests slices o
 provisioner also gives the parent (`greenbauer.slice` for `greenbauer-ci.slice`) the lane's
 `CPUWeight`. Every container runs with `--oom-score-adj 1000`. Lanes on one machine share it
 through each listener's best-effort memory admission: a lane starts a job only while
-`MemAvailable` covers one container's memory plus 2 GiB. Reservations for starts in flight are
+`MemAvailable` covers one container's memory plus 2 GiB, and only while its own slice has room for one
+more container under its `MemoryHigh` (listener/README.md, rule 6): a slice at its cap stalls every
+job in it even when the machine has memory free. Reservations for starts in flight are
 local to that listener; two lanes can observe the same free memory and both admit work. The
 slice caps are per lane, not a host-wide reservation budget. Before running two lanes on one
 machine at caps that together exceed its memory, exercise simultaneous real CI and QAE jobs and
@@ -619,7 +621,7 @@ Every QAE job is a slot like any other: it counts against `slots` and the listen
 admission. With `qae_own_slots: true` the QAE slots are a budget of their own instead, the
 `qae_concurrency` of them (the listener's `kinds.qae.slots`, still at most `slots`): a QAE job never
 waits behind CI for one of `slots`, nor a CI job behind QAE, and memory admission still holds every
-start to what the machine has free. The machine then runs up to `slots + qae_concurrency` containers
+start to what the machine and the lane's slice have free. The machine then runs up to `slots + qae_concurrency` containers
 (plus the wait kind's), so size the slice and `cpu_quota` for that. The listener gives a job the lowest instance whose store is logged in, so a higher
 instance runs only while QAE jobs overlap. That is why the keepalive exists ("Codex logins between
 jobs" above): a store whose instance rarely runs is refreshed by the timer, not left to age until

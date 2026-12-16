@@ -279,9 +279,19 @@ func (s *fakeSystemd) calls() (started, stopped []string) {
 
 // fakeHost reports a settable MemAvailable; Exists answers from overrides, else the filesystem.
 type fakeHost struct {
-	mu    sync.Mutex
-	mem   uint64
-	files map[string]bool
+	mu       sync.Mutex
+	mem      uint64
+	slice    SliceMemory // the zero value is a slice with no limit
+	sliceErr error
+	files    map[string]bool
+}
+
+func (h *fakeHost) SliceMemory(lane string) (SliceMemory, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	m := h.slice
+	m.Name = lane + ".slice"
+	return m, h.sliceErr
 }
 
 func (h *fakeHost) MemAvailable() (uint64, error) {

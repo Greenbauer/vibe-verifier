@@ -388,10 +388,123 @@ func removeIdleStop(runDir, kind string, n int) error {
 // hostProbe is what the lane reads from the host besides systemd; tests replace it.
 type hostProbe interface {
 	MemAvailable() (uint64, error)
+	SliceMemory(lane string) (SliceMemory, error)
 	Exists(path string) bool
 }
 
-type hostFiles struct{ meminfo string }
+type hostFiles struct{ meminfo, cgroupRoot string }
+
+// SliceMemory is the lane slice's memory: the limit it is throttled at, and what its jobs hold that
+// reclaim cannot take back without stalling them. Limited is false when the slice has no limit, or
+// has no cgroup yet (systemd creates it with its first unit, so nothing runs in it).
+type SliceMemory struct {
+	Name    string
+	Limited bool
+	Limit   uint64 // memory.high, else memory.max
+	InUse   uint64 // memory.current less page cache (active_file, inactive_file), plus its mapped part (file_mapped)
+}
+
+// Headroom is how far InUse is below the limit, 0 at or above it.
+func (m SliceMemory) Headroom() uint64 {
+	if m.InUse >= m.Limit {
+		return 0
+	}
+	return m.Limit - m.InUse
+}
+
+func (m SliceMemory) String() string {
+	return fmt.Sprintf("slice %s holds %d bytes its jobs need (their memory and the program files they map) of its %d limit",
+		m.Name, m.InUse, m.Limit)
+}
+
+// slicePath is a lane slice's cgroup under root: systemd nests a slice in the slice named by each
+// dash-separated prefix, so box-ci.slice is <root>/box.slice/box-ci.slice.
+func slicePath(root, lane string) string {
+	parts := strings.Split(lane, "-")
+	path := root
+	for i := range parts {
+		path = filepath.Join(path, strings.Join(parts[:i+1], "-")+".slice")
+	}
+	return path
+}
+
+// SliceMemory reads the lane slice's cgroup. Page cache is left out of InUse because reclaim drops
+// it without harm, except the mapped part: that is the program files the jobs are running, and
+// dropping it is what stalls a full slice (each fault reads the file back from disk).
+func (h hostFiles) SliceMemory(lane string) (SliceMemory, error) {
+	dir := slicePath(h.cgroupRoot, lane)
+	m := SliceMemory{Name: lane + ".slice"}
+	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+		return m, nil
+	}
+	for _, f := range []string{"memory.high", "memory.max"} {
+		b, err := os.ReadFile(filepath.Join(dir, f))
+		if err != nil {
+			return m, err
+		}
+		if v := strings.TrimSpace(string(b)); v != "max" {
+			if m.Limit, err = strconv.ParseUint(v, 10, 64); err != nil {
+				return m, fmt.Errorf("%s %q: %w", f, v, err)
+			}
+			m.Limited = true
+			break
+		}
+	}
+	if !m.Limited {
+		return m, nil
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "memory.current"))
+	if err != nil {
+		return m, err
+	}
+	current, err := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64)
+	if err != nil {
+		return m, fmt.Errorf("memory.current: %w", err)
+	}
+	f, err := os.Open(filepath.Join(dir, "memory.stat"))
+	if err != nil {
+		return m, err
+	}
+	defer f.Close()
+	stat, err := parseMemoryStat(f, "active_file", "inactive_file", "file_mapped")
+	if err != nil {
+		return m, err
+	}
+	// file_mapped also counts mapped shmem (tmpfs, /dev/shm), which sits on the anon LRU and so is
+	// still in current: only the mapped part of the cache taken out is added back.
+	cache := min(current, stat["active_file"]+stat["inactive_file"])
+	m.InUse = current - cache + min(stat["file_mapped"], cache)
+	return m, nil
+}
+
+// parseMemoryStat reads the named counters (bytes) from a cgroup's memory.stat; each must be there.
+func parseMemoryStat(r io.Reader, names ...string) (map[string]uint64, error) {
+	want := map[string]bool{}
+	for _, n := range names {
+		want[n] = true
+	}
+	got := map[string]uint64{}
+	scanner := bufio.NewScanner(r)
+	for scanner.Scan() {
+		fields := strings.Fields(scanner.Text())
+		if len(fields) == 2 && want[fields[0]] {
+			v, err := strconv.ParseUint(fields[1], 10, 64)
+			if err != nil {
+				return nil, fmt.Errorf("memory.stat %s %q: %w", fields[0], fields[1], err)
+			}
+			got[fields[0]] = v
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, err
+	}
+	for _, n := range names {
+		if _, ok := got[n]; !ok {
+			return nil, fmt.Errorf("memory.stat has no %s line", n)
+		}
+	}
+	return got, nil
+}
 
 func (h hostFiles) MemAvailable() (uint64, error) {
 	f, err := os.Open(h.meminfo)

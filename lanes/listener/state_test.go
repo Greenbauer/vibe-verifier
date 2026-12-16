@@ -227,3 +227,82 @@ func TestReadJobHistory(t *testing.T) {
 		t.Errorf("symlink: loaded %v, err %v", jobs, err)
 	}
 }
+
+func TestSlicePath(t *testing.T) {
+	for lane, want := range map[string]string{
+		"box-ci": "/cg/box.slice/box-ci.slice",
+		"box":    "/cg/box.slice",
+		"a-b-c":  "/cg/a.slice/a-b.slice/a-b-c.slice",
+	} {
+		if got := slicePath("/cg", lane); got != want {
+			t.Errorf("slicePath(%q) = %q, want %q", lane, got, want)
+		}
+	}
+}
+
+func writeSlice(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	dir := slicePath(root, "box-ci")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+const sliceStat = "anon 100\nfile 900\nactive_file 300\ninactive_file 200\nshmem 400\nfile_mapped 50\n"
+
+func TestSliceMemoryReadsTheSlice(t *testing.T) {
+	root := t.TempDir()
+	writeSlice(t, root, map[string]string{"memory.high": "2000\n", "memory.max": "3000\n", "memory.current": "1000\n", "memory.stat": sliceStat})
+	m, err := hostFiles{cgroupRoot: root}.SliceMemory("box-ci")
+	// 1000 less the 500 of page cache, plus the 50 of it that is mapped
+	if want := (SliceMemory{Name: "box-ci.slice", Limited: true, Limit: 2000, InUse: 550}); err != nil || m != want {
+		t.Errorf("SliceMemory = %+v, %v; want %+v", m, err, want)
+	}
+	if m.Headroom() != 1450 {
+		t.Errorf("Headroom = %d", m.Headroom())
+	}
+}
+
+func TestSliceMemoryCountsMappedShmemOnce(t *testing.T) {
+	root := t.TempDir()
+	// 600 of shmem mapped from tmpfs: on the anon LRU, so in current and in file_mapped but not cache
+	writeSlice(t, root, map[string]string{"memory.high": "2000\n", "memory.current": "1000\n",
+		"memory.stat": "active_file 100\ninactive_file 100\nshmem 600\nfile_mapped 650\n"})
+	m, err := hostFiles{cgroupRoot: root}.SliceMemory("box-ci")
+	// 1000 less the 200 of cache, plus at most that 200 back: never more than current
+	if err != nil || m.InUse != 1000 {
+		t.Errorf("SliceMemory = %+v, %v; want InUse 1000", m, err)
+	}
+}
+
+func TestSliceMemoryFallsBackToMemoryMax(t *testing.T) {
+	root := t.TempDir()
+	writeSlice(t, root, map[string]string{"memory.high": "max\n", "memory.max": "3000\n", "memory.current": "1000\n", "memory.stat": sliceStat})
+	if m, err := (hostFiles{cgroupRoot: root}).SliceMemory("box-ci"); err != nil || !m.Limited || m.Limit != 3000 {
+		t.Errorf("SliceMemory = %+v, %v", m, err)
+	}
+}
+
+func TestSliceMemoryWithoutALimitOrACgroupChecksNothing(t *testing.T) {
+	root := t.TempDir()
+	if m, err := (hostFiles{cgroupRoot: root}).SliceMemory("box-ci"); err != nil || m.Limited {
+		t.Errorf("no cgroup: SliceMemory = %+v, %v", m, err)
+	}
+	writeSlice(t, root, map[string]string{"memory.high": "max\n", "memory.max": "max\n"})
+	if m, err := (hostFiles{cgroupRoot: root}).SliceMemory("box-ci"); err != nil || m.Limited {
+		t.Errorf("no limit: SliceMemory = %+v, %v", m, err)
+	}
+}
+
+func TestSliceMemoryRefusesAStatWithoutItsCounters(t *testing.T) {
+	root := t.TempDir()
+	writeSlice(t, root, map[string]string{"memory.high": "2000\n", "memory.max": "3000\n", "memory.current": "1000\n", "memory.stat": "anon 100\n"})
+	if _, err := (hostFiles{cgroupRoot: root}).SliceMemory("box-ci"); err == nil || !strings.Contains(err.Error(), "active_file") {
+		t.Errorf("err = %v", err)
+	}
+}

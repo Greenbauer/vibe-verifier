@@ -373,7 +373,7 @@ func run(args []string) int {
 
 	newAPI := scalesetClients(cfg, key)
 	lane := newLane(cfg, filepath.Join("/run", cfg.Name), systemctl{bin: "systemctl"},
-		hostFiles{meminfo: "/proc/meminfo"}, newAPI, log.printf)
+		hostFiles{meminfo: "/proc/meminfo", cgroupRoot: "/sys/fs/cgroup"}, newAPI, log.printf)
 	qaeBudget := "shared"
 	if cfg.Kinds[kindQAE].Slots > 0 {
 		qaeBudget = "of its own"
