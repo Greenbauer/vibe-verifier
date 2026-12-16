@@ -1,0 +1,59 @@
+"""The QAE harness's width captures on a very tall page, in the real playwright-mcp and chromium: the layout audit at a
+captured width has a limit of its own (actions/qae-browser/widths.js MEASURE_WAIT), so a page with tens of thousands
+of elements keeps its 375 pixel capture, and the page-scroll rule, run first and alone, still finds its sideways
+scroll. A consumer's list of 1,128 quotes (49,447 elements, a desktop table and its phone cards both in the page) spent
+most of a capture in the audit, and the whole capture outlasted its 8 second budget (2026-12-16). Needs the installed
+toolchain, like tests/test_qae_widths_live.py: QAE_MCP names playwright-mcp's entry point."""
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from helpers import make_repo
+from test_qae_console_pages import Explorer, Server
+from test_qae_widths_live import UI_AUDIT
+
+ROWS = 5000
+# A desktop table and its phone cards, ROWS each. At 375 a card's 600 pixel code line makes the page scroll sideways.
+TALL = ("<title>site</title><style>.cards{display:none}@media (max-width:767px){table{display:none}.cards{display:block}}"
+        ".code{display:block;width:600px}</style><main><h1>Snapshots</h1><table><tbody>"
+        + "".join("<tr><td>Q-%d</td><td>Customer %d Industrial Supply</td><td>$%d.00</td><td><a href='#%d'>Open</a></td></tr>"
+                  % (n, n, n, n) for n in range(ROWS))
+        + "</tbody></table><ul class=cards>"
+        + "".join("<li><h3>Q-%d</h3><p>Customer %d</p><span class=code>%d</span><a href='#%d'>Open</a></li>" % (n, n, n, n)
+                  for n in range(ROWS))
+        + "</ul></main>")
+
+
+@unittest.skipUnless(os.environ.get("QAE_MCP"), "needs the installed browser toolchain: QAE_MCP names playwright-mcp's entry point")
+class TallPage(unittest.TestCase):
+    def setUp(self):
+        self.repo = make_repo(self, {"README.md": "x"})
+        self.work = tempfile.mkdtemp(prefix="vv-qae-widths-")
+        self.addCleanup(shutil.rmtree, self.work, True)
+        self.root = os.path.join(self.work, "qae-artifacts")
+        os.makedirs(os.path.join(self.root, "qae"))
+        os.makedirs(os.path.join(self.work, "qae-inputs"))
+        Path(self.work, "qae-inputs", "widths").write_text("1280\n375\n")
+        self.site = Server(self, {"/tall": TALL})
+        self.explorer = Explorer(self, self.root, ("--init-page", os.environ.get("QAE_UI_AUDIT", str(UI_AUDIT))))
+
+    def records(self, name):
+        return [json.loads(line) for line in Path(self.root, name).read_text().splitlines()]
+
+    def test_a_tall_page_keeps_its_375_capture_and_its_sideways_scroll_is_still_found(self):
+        self.explorer.call("browser_navigate", url=self.site.url + "/tall")
+        self.explorer.call("browser_take_screenshot", filename="qae-artifacts/qae/AC1-step-1.png")
+        self.explorer.call("browser_close")
+        self.explorer.close()
+        captures = [entry for entry in self.records("widths.jsonl") if entry.get("width") == 375]
+        self.assertEqual(len(captures), 1, self.records("widths.jsonl"))
+        self.assertTrue(Path(self.root, captures[0]["file"]).is_file())
+        audit = self.records("ui-audit.jsonl")
+        self.assertIn(375, [entry.get("width") for entry in audit if entry.get("rule") == "page-scroll"], audit)
+
+
+if __name__ == "__main__":
+    unittest.main()

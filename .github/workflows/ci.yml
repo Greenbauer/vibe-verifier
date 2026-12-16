@@ -190,7 +190,7 @@ jobs:
           QAE_UI_AUDIT: ${{ steps.browser.outputs.ui-audit }}
         run: |
           test -f "$QAE_MCP" && test -f "$QAE_UI_AUDIT"
-          python3 -m unittest discover -s tests -p 'test_qae_widths_live.py' -v
+          python3 -m unittest discover -s tests -p 'test_qae_widths_live*.py' -v
       - name: Read the copy record, with the Playwright it installed
         # The copy finder groups a page's text into the blocks a person reads: tests/fixtures/copy-audit/bad.html's
         # sentences and labels must be read whole, and its values, code and hidden text left out. Skips without
