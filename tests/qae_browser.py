@@ -17,7 +17,7 @@ LOGO = b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'
 
 
 class Server:
-    """One origin on a local port: `pages` maps a path to the HTML it serves, /pageviews answers an
+    """One origin on a local port: `pages` maps a path to the HTML it serves (a path ending .json is served as JSON), /pageviews answers an
     image no other origin may read, and /logo.svg an image a second late, never from a cache."""
 
     def __init__(self, test, pages=None):
@@ -30,7 +30,7 @@ class Server:
                 if path == "/logo.svg":
                     time.sleep(1)
                 self.send_response(200 if path in pages or path in ("/pageviews", "/favicon.ico", "/logo.svg") else 404)
-                self.send_header("Content-Type", {"/pageviews": "image/png", "/logo.svg": "image/svg+xml"}.get(path, "text/html"))
+                self.send_header("Content-Type", {"/pageviews": "image/png", "/logo.svg": "image/svg+xml"}.get(path, "application/json" if path.endswith(".json") else "text/html"))
                 self.send_header("Cache-Control", "no-store")
                 if path == "/pageviews":
                     self.send_header("Cross-Origin-Resource-Policy", "same-origin")

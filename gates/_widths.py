@@ -27,10 +27,30 @@ def harness_captures(root):
     that moves every file but a criterion's own there), and its step screenshots at the root: each record is read
     where it is."""
     captures = {}
-    for record in [os.path.join(root, "widths.jsonl")] + sorted(glob.glob(os.path.join(root, "shard-*", "widths.jsonl"))):
+    for record in records(root):
         for shot, width in record_captures(root, record):
             captures.setdefault(shot, set()).add(width)
     return captures
+
+
+def records(root):
+    return [os.path.join(root, "widths.jsonl")] + sorted(glob.glob(os.path.join(root, "shard-*", "widths.jsonl")))
+
+
+def not_html(root):
+    """{digest of an explorer screenshot of a page that is not an HTML document}: the hook records such a page's type
+    instead of capturing it (a JSON response, as Chrome shows one, has no layout to see at another width, and a large
+    one outlasted the capture's time limit: a consumer's API responses, 2026-12-16)."""
+    found = set()
+    for record in records(root):
+        for line in read(record).splitlines() if os.path.isfile(record) else []:
+            try:
+                entry = json.loads(line)
+                if isinstance(entry.get("not_html"), str) and isinstance(entry.get("shot"), str):
+                    found.add(entry["shot"])
+            except (ValueError, AttributeError):
+                continue
+    return found
 
 
 def record_captures(root, record):
@@ -49,10 +69,12 @@ def record_captures(root, record):
     return found
 
 
-def screenshot_widths(root, log, captures):
+def screenshot_widths(root, log, captures, plain=frozenset()):
     """({widths of the step screenshots of one log and of the harness's captures of them}, [findings for the
-    screenshots that are not PNGs])."""
-    stem, seen, findings = os.path.basename(log)[:-3], set(), []
+    screenshots that are not PNGs], whether every step screenshot showed a page that is not HTML). A screenshot whose
+    digest is in `plain` showed such a page: its width counts for nothing, and a criterion of such steps alone is held
+    to no width."""
+    stem, seen, findings, html, other = os.path.basename(log)[:-3], set(), [], False, False
     for k in (m.group("k") for m in map(STEP_LINE.match, read(log).splitlines()) if m):
         shot = os.path.join(root, "qae", "%s-step-%s.png" % (stem, k))
         if not os.path.isfile(shot) or os.path.getsize(shot) == 0:
@@ -60,25 +82,31 @@ def screenshot_widths(root, log, captures):
         size = png_size(shot)
         if size is None:
             findings.append(Finding("step %s's screenshot is not a PNG, so its width cannot be read" % k, relative(log, root)))
-        else:
-            seen.add(size[0])
-            with open(shot, "rb") as handle:
-                seen |= captures.get(hashlib.sha256(handle.read()).hexdigest(), set())
-    return seen, findings
+            continue
+        with open(shot, "rb") as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+        if digest in plain:
+            other = True
+            continue
+        html = True
+        seen.add(size[0])
+        seen |= captures.get(digest, set())
+    return seen, findings, other and not html
 
 
 def widths_findings(root, widths, logs):
     """A finding per criterion step log whose step screenshots, with the harness's captures of them, miss a declared
     width."""
-    findings, captures = [], harness_captures(root)
+    findings, captures, plain = [], harness_captures(root), not_html(root)
     for log in logs:
-        seen, unreadable = screenshot_widths(root, log, captures)
+        seen, unreadable, plain_only = screenshot_widths(root, log, captures, plain)
         findings += unreadable
         missing = [width for width in widths if width not in seen]
-        if missing:
+        if missing and not plain_only:
             findings.append(Finding("no step screenshot %s pixels wide (its widths: %s): the browser's widths hook "
                                     "(actions/qae-browser/widths.js) captures each screenshot at the other widths in "
-                                    "qae-inputs/widths, except while a popup is open or a text field holds unsent input; "
+                                    "qae-inputs/widths, except while a popup is open or a text field holds unsent input, and holds a page "
+                                    "that is not HTML (a JSON response) to no width; "
                                     "a browser without it needs the "
                                     "explorer to check the criterion's end state at each" % (
                                         " or ".join(map(str, missing)), ", ".join(map(str, sorted(seen))) or "none"),

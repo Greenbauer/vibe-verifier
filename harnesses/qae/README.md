@@ -483,6 +483,12 @@ qae-artifacts line of `.vibe-verifier-qae`.
   step after Send is captured again; boxes, sliders, file pickers and a select's option are choices, not drafts. A Save
   that is not a form submit and leaves the field filled keeps the draft until the page reloads or navigates, so that
   page's end state is captured by the reload the explorer makes after a save, or by an earlier step of the criterion.
+- A page that is not an HTML document (`document.contentType` without "html", such as an API's JSON response the
+  explorer opens to check a criterion about the API) is not resized: it has no layout to see at another width.
+  `widths.jsonl` records its type instead, `{"shot": "<digest>", "not_html": "application/json"}`, and
+  `qae-artifacts` holds a criterion whose step screenshots all showed such pages to no width; an HTML step in the
+  same criterion still needs its captures. Two large JSON responses of a consumer outlasted the capture's
+  time limit at 375 and the gate refused the criterion for it (2026-12-16).
 - A width a criterion names itself ("at 375 by 812, ...") is still the explorer's to walk: the captures stand in
   for the generic check of every criterion at every width, not for what a criterion asks.
 - Why the harness and not the explorer: across 660 walked runs of the subscribed repositories (2026-11-09),
@@ -493,7 +499,8 @@ qae-artifacts line of `.vibe-verifier-qae`.
 - `qae-artifacts` refuses a criterion whose step screenshots (`qae/ACn-step-k.png`), with the harness's captures
   of them, include none of a declared width, read from each PNG's header (a browser screenshot is as wide as
   its viewport), and a step screenshot that is not a PNG. A capture counts only when its file is in the
-  evidence and as wide as `widths.jsonl` says. A consumer copy whose prompt still asks the explorer to resize
+  evidence and as wide as `widths.jsonl` says, and a step that showed a page that is not HTML counts for no width
+  (above). A consumer copy whose prompt still asks the explorer to resize
   passes the same way. Feature re-walk logs are not held to it.
 - The widths live in the manifest and nowhere else, so the explorer and the gate cannot disagree. The
   line is judged from the base: a pull request that adds or drops `--widths` changes the next one. The
