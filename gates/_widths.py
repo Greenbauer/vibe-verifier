@@ -134,7 +134,31 @@ def widths_findings(root, widths, logs):
                                     "explorer to check the criterion's end state at each" % (
                                         " or ".join(map(str, missing)), ", ".join(map(str, sorted(seen))) or "none"),
                                     relative(log, root)))
-    return findings
+    return findings + partial_audits(root, logs)
+
+
+def partial_audits(root, logs):
+    """A note, never blocking, per step whose capture at a width the layout audit ran out of time on: the hook kept the
+    capture and checked only the page-scroll rule there (widths.js MEASURE_WAIT, `"audit": "page-scroll only"`), so a
+    person can see which steps the rest of the audit did not measure at that width."""
+    cut = {}
+    for entry in record_entries(root):
+        if entry.get("audit") == "page-scroll only" and isinstance(entry.get("shot"), str) and isinstance(entry.get("width"), int):
+            cut.setdefault(entry["shot"], set()).add(entry["width"])
+    notes = []
+    for log in logs if cut else []:
+        stem = os.path.basename(log)[:-3]
+        for k in (m.group("k") for m in map(STEP_LINE.match, read(log).splitlines()) if m):
+            shot = os.path.join(root, "qae", "%s-step-%s.png" % (stem, k))
+            if not os.path.isfile(shot):
+                continue
+            with open(shot, "rb") as handle:
+                widths = cut.get(hashlib.sha256(handle.read()).hexdigest(), set())
+            for width in sorted(widths):
+                notes.append(Finding("step %s at %d pixels: the layout audit ran out of time, so only the page-scroll rule "
+                                     "was checked there (widths.jsonl \"audit\": \"page-scroll only\"); look at its "
+                                     "capture for overlap or clipping" % (k, width), relative(log, root), advisory=True))
+    return notes
 
 
 def width_list(text):

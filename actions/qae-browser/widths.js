@@ -51,13 +51,16 @@ const FRAMES_WAIT = 1000;
 // about 1.5 s in the live tests. Given up, the window is put back and the step is recorded as skipped, as a step a popup
 // covered is. The layout audit at that width has a limit of its own, below, so a slow audit no longer costs the capture.
 const CAPTURE_WAIT = 8000;
-// The longest the layout audit may take at a captured width. It walks every element: on a consumer's list of 1,128
+// The longest the layout audit may take at a captured width, larger than CAPTURE_WAIT: it no longer risks the capture,
+// only holds the explorer a little longer on a very large page. It walks every element: on a consumer's list of 1,128
 // quotes (49,447 elements, a desktop table and its phone cards both in the page, 2026-12-16) it took 2.9 s of a 4.7 s
 // capture on a fast laptop, and the runner's whole capture outlasted CAPTURE_WAIT, so the step had no 375 pixel capture
 // and the gate refused its criterion. Past this limit the audit's findings are dropped, the capture stands, and only the
 // page-scroll rule's stand (it runs first, within QUICK_WAIT, and measures one box's widths before it looks at any
-// element), so the overflow a phone width shows most is still caught. widths.jsonl says so: "audit": "page-scroll only".
-const MEASURE_WAIT = 8000;
+// element), so the overflow a phone width shows most is still caught. widths.jsonl says so: "audit": "page-scroll only",
+// and the qae-artifacts gate names each such step and width in a note that does not block, so a person sees what the
+// audit did not measure.
+const MEASURE_WAIT = 20000;
 const QUICK_WAIT = 2000;
 const TIMED_OUT = Symbol("timed out");
 // A popup the explorer's next action may be about to use, which a resize could close: a menu, listbox or tooltip that
