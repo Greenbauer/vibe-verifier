@@ -42,11 +42,12 @@ CODE = "width:200px;overflow:auto;font:13px monospace"
 SCREENS = {
     # The picker as it shipped: the first option scrolled into view, the last one a scroll away below. The same list
     # with each name in a span, a flex item that grows to hold it (the app's button while it shows a spinner wraps its
-    # label so), the span inside its button but run out of the button. A menu that scrolls, its item a link that does
+    # label so), the span inside its button but run out of the button, and again with the typed match highlighted in it. A menu that scrolls, its item a link that does
     # not wrap; and, outside any list, a card that hides what runs past it, whose button's label runs out of the button
     # and past the card.
     "bad": PICKER_STYLE + picker(PORTS)
     + picker(["Ningbo-Zhoushan Port Authority Terminal"], label=lambda port: f"<span>{port}</span>")
+    + picker(["Qingdao Liuting International Airport"], label=lambda port: "<span>Qingdao <mark>Liu</mark>ting International Airport</span>")
     + '<div role=menu style="width:140px;overflow:auto;margin:24px;font:14px sans-serif">'
       '<a role=menuitem href="#" style="display:block;white-space:nowrap">Export as spreadsheet (CSV)</a></div>'
     + f'<div style="{CARD}"><button style="width:100%;white-space:nowrap;font:inherit">Request a freight quote now</button></div>',
@@ -54,7 +55,8 @@ SCREENS = {
     # holds it whole; and with a list as wide as its longest option. A code block whose lines scroll sideways by design,
     # outside any list; a carousel that hides its next card, which peeks in whole with its text inside it; a heading a
     # box folds away to no height; an option wider than its list but fitting inside its own button; and a carousel
-    # whose track holds its cards side by side, the next card peeking in with its one-line title, which the card holds.
+    # whose track holds its cards side by side, the next card peeking in with its one-line title, which the card holds,
+    # and again with each card's price set to the card's right edge, aligned there and in a flex row's end.
     "good": PICKER_STYLE
     + picker(PORTS, extra=' style="white-space:normal"')
     + picker(PORTS, label=lambda port: f'<span title="{port}" style="display:block;overflow:hidden;text-overflow:ellipsis">{port}</span>')
@@ -67,7 +69,11 @@ SCREENS = {
     + '<div role=listbox style="width:160px;overflow:auto;font:13px sans-serif"><div role=option style="width:200px">Ningbo</div></div>'
     + '<div style="width:300px;overflow:hidden;font:14px sans-serif"><div style="display:flex">'
     + "".join(f'<div style="flex:0 0 70%;padding:8px;box-sizing:border-box"><h4 style="white-space:nowrap;margin:0">Lane {i}</h4>'
-              f'<p style="margin:0">Shanghai to Long Beach</p></div>' for i in range(3)) + "</div></div>",
+              f'<p style="margin:0">Shanghai to Long Beach</p></div>' for i in range(3)) + "</div></div>"
+    + '<div style="width:300px;overflow:hidden;font:14px sans-serif"><div style="display:flex">'
+    + "".join('<div style="flex:0 0 70%;padding:8px;box-sizing:border-box"><p style="margin:0;text-align:right">From $1,200</p>'
+              '<div style="display:flex;justify-content:flex-end"><span style="white-space:nowrap">per container</span></div></div>'
+              for _ in range(3)) + "</div></div>",
 }
 
 # The picker in a real page, its list shown only once something is typed in the field, as the subscribed app's opens.
@@ -134,9 +140,10 @@ class ClippedText(unittest.TestCase):
         run = subprocess.run(["node", "-e", MEASURE], capture_output=True, text=True, env=env, timeout=120)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         measured = json.loads(run.stdout.strip().splitlines()[-1])
-        # The two long airport names, the second a scroll away below the list's foot; the name in a span; the menu's item;
+        # The two long airport names, the second a scroll away below the list's foot; the names in a span; the menu's item;
         # the card's button.
-        expected = ["Export as spreadsheet (CSV)", "Ningbo-Zhoushan Port Authority Terminal", "Request a freight quote now",
+        expected = ["Export as spreadsheet (CSV)", "Ningbo-Zhoushan Port Authority Terminal", "Qingdao Liuting International Airport",
+                    "Request a freight quote now",
                     "Shanghai Hongqiao International Airport", "Shanghai Pudong International Airport"]
         self.assertEqual((measured["bad-375"], measured["bad-1280"]), (expected, expected))
         self.assertEqual((measured["good-375"], measured["good-1280"]), ([], []))

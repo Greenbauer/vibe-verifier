@@ -55,16 +55,43 @@ function innerEdge(n, side, content) {
   return side === "right" ? r.right - inset : r.left + inset;
 }
 
-// Whether line `r` runs out, on `side`, of a box between `block` (the box laying it out) and `clipper`: out of `block`
-// itself, or, the text on `oneLine`, out of a box further out that each box on the way grows with, ending where the
-// text ends (a nowrap label in a flex item of an option, which grows to hold it). A box that ends short of its text's
-// end holds it: cut off, it is cut off whole with its text (a carousel's next card, peeking in by design).
-function spills(r, side, block, clipper, oneLine) {
-  const sign = side === "right" ? 1 : -1, end = side === "right" ? r.right : r.left;
+// What may stand beside a label in a box that grows with it: a picture, an icon or a field.
+const PICTURE = "img, svg, canvas, video, input, select";
+const GROWS = 6;   // boxes a walk climbs that grow with a label, at most
+
+// Whether `n`'s content box is filled side to side by its text and pictures, so it is as wide as they are (a flex item
+// holding one nowrap label, a highlighted match inside it). Its block boxes do not count: a block fills its container
+// whatever it holds, so a card's right-aligned or short text leaves it unfilled.
+function filled(n) {
+  const range = document.createRange(), walker = document.createTreeWalker(n, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  let left = Infinity, right = -Infinity;
+  for (let x = walker.nextNode(); x; x = walker.nextNode()) {
+    if (x.nodeType === 3 && x.textContent.trim()) range.selectNodeContents(x);
+    else if (x.nodeType === 1 && x.matches(PICTURE)) range.selectNode(x);
+    else continue;
+    const r = range.getBoundingClientRect();
+    [left, right] = [Math.min(left, r.left), Math.max(right, r.right)];
+  }
+  return right - left >= innerEdge(n, "right", true) - innerEdge(n, "left", true) - 1;
+}
+
+// Whether `el`'s text cannot wrap (white-space nowrap or pre).
+function unwrapped(el) {
+  const s = getComputedStyle(el);
+  return s.textWrapMode ? s.textWrapMode === "nowrap" : /^(nowrap|pre)$/.test(s.whiteSpace);
+}
+
+// Whether line `r` of `el` runs out, on `side`, of a box between `block` (the box laying it out) and `clipper`: out of
+// `block` itself, or, when the text cannot wrap, out of a box further out that each box on the way grows with (filled:
+// a nowrap label in a flex item of an option, which grows to hold it). A box its text does not fill holds the text:
+// cut off, it is cut off whole with it (a carousel's next card, peeking in by design).
+function spills(r, side, el, block, clipper) {
+  const sign = side === "right" ? 1 : -1, end = side === "right" ? r.right : r.left, nowrap = unwrapped(el);
+  let climbed = 0;
   for (let n = block; n && n !== clipper; n = n.parentElement) {
     if (getComputedStyle(n).display === "contents") continue;
     if (sign * (end - innerEdge(n, side, false)) > 1) return true;
-    if (!oneLine || sign * (innerEdge(n, side, true) - end) > 1) return false;
+    if (!nowrap || ++climbed > GROWS || !filled(n)) return false;
   }
   return false;
 }
@@ -76,12 +103,12 @@ function cutBeyond(el, run) {
   const [block, s] = layingOut(el);
   if (s.overflowX !== "visible" || !textPlace(block, run)) return [0];
   if (!run.sides.has(block)) run.sides.set(block, sideClip(block));
-  const box = run.sides.get(block), lines = ownLines(el);
+  const box = run.sides.get(block);
   let worst = [0];
-  for (const r of lines) {
+  for (const r of ownLines(el)) {
     if (overlap(r.top, r.bottom, box.top, box.bottom) <= (r.bottom - r.top) / 2 || overlap(r.left, r.right, box.left, box.right) <= TOL) continue;
     for (const [side, cut, by] of [["right", r.right - box.right, box.rightBy], ["left", box.left - r.left, box.leftBy]]) {
-      if (cut > Math.max(worst[0], TOL) && cutsOff(by, el) && spills(r, side, block, by, lines.length === 1)) worst = [cut, by];
+      if (cut > Math.max(worst[0], TOL) && cutsOff(by, el) && spills(r, side, el, block, by)) worst = [cut, by];
     }
   }
   return worst;
