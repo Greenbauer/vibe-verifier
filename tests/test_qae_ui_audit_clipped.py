@@ -56,7 +56,8 @@ SCREENS = {
     # outside any list; a carousel that hides its next card, which peeks in whole with its text inside it; a heading a
     # box folds away to no height; an option wider than its list but fitting inside its own button; and a carousel
     # whose track holds its cards side by side, the next card peeking in with its one-line title, which the card holds,
-    # and again with each card's price set to the card's right edge, aligned there and in a flex row's end.
+    # and again with each card's price set to the card's right edge, aligned there and in a flex row's end, beside a
+    # word shown only on wider screens and a hidden field (neither drawn, so neither fills the row).
     "good": PICKER_STYLE
     + picker(PORTS, extra=' style="white-space:normal"')
     + picker(PORTS, label=lambda port: f'<span title="{port}" style="display:block;overflow:hidden;text-overflow:ellipsis">{port}</span>')
@@ -72,7 +73,8 @@ SCREENS = {
               f'<p style="margin:0">Shanghai to Long Beach</p></div>' for i in range(3)) + "</div></div>"
     + '<div style="width:300px;overflow:hidden;font:14px sans-serif"><div style="display:flex">'
     + "".join('<div style="flex:0 0 70%;padding:8px;box-sizing:border-box"><p style="margin:0;text-align:right">From $1,200</p>'
-              '<div style="display:flex;justify-content:flex-end"><span style="white-space:nowrap">per container</span></div></div>'
+              '<div style="display:flex;justify-content:flex-end;white-space:nowrap"><input type=hidden value=1><span>From $1,200 per container</span>'
+              '<span style="display:none">, door to door</span></div></div>'
               for _ in range(3)) + "</div></div>",
 }
 
