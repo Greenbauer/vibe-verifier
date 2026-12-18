@@ -1,6 +1,6 @@
 // The copy rules of the layout audit (ui-audit-page.js, whose header lists every rule): text-wall, long-sentence,
-// raw-value and clipped-text, judged on each element that lays out text of its own. Moved out of ui-audit-page.js
-// unchanged to keep that file under the repository's file-size limit. ui-audit.js runs this file beside
+// raw-value and clipped-text, judged on each element that lays out text of its own. They were moved out of
+// ui-audit-page.js to keep that file under the repository's file-size limit. ui-audit.js runs this file beside
 // ui-audit-page.js and overlap-page.js as one script, so `visible`, `TOL`, `overlap` and text-overlap's measures of
 // where text is drawn (`textPlace`, `clips`, `clipTo`, `escaping`) come from there.
 const RAW = /\b(undefined|null|NaN)\b|\[object Object\]|\b[a-z]+_[a-z_]+\b|\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/;
@@ -48,20 +48,41 @@ function layingOut(el) {
   return [block, getComputedStyle(block)];
 }
 
-// [px, the box that cuts it]: the most of `el`'s own text, spilled out of the box that lays it out (a nowrap option
-// wider than its list), that a box further out cuts off sideways (cutsOff), or [0] for none. A box that clips its own
-// text is clippedText's first check. A line a box hides above or below (an answer folded to no height) is not judged,
-// nor is a box cut off whole with its text inside it (a carousel's next card, peeking in by design).
+// The inside of `n`'s border on `side` ("left" or "right"), or with `content` the edge of its content box.
+function innerEdge(n, side, content) {
+  const s = getComputedStyle(n), r = n.getBoundingClientRect(), k = side === "right" ? "Right" : "Left";
+  const inset = parseFloat(s["border" + k + "Width"]) + (content ? parseFloat(s["padding" + k]) : 0);
+  return side === "right" ? r.right - inset : r.left + inset;
+}
+
+// Whether line `r` runs out, on `side`, of a box between `block` (the box laying it out) and `clipper`: out of `block`
+// itself, or, the text on `oneLine`, out of a box further out that each box on the way grows with, ending where the
+// text ends (a nowrap label in a flex item of an option, which grows to hold it). A box that ends short of its text's
+// end holds it: cut off, it is cut off whole with its text (a carousel's next card, peeking in by design).
+function spills(r, side, block, clipper, oneLine) {
+  const sign = side === "right" ? 1 : -1, end = side === "right" ? r.right : r.left;
+  for (let n = block; n && n !== clipper; n = n.parentElement) {
+    if (getComputedStyle(n).display === "contents") continue;
+    if (sign * (end - innerEdge(n, side, false)) > 1) return true;
+    if (!oneLine || sign * (innerEdge(n, side, true) - end) > 1) return false;
+  }
+  return false;
+}
+
+// [px, the box that cuts it]: the most of `el`'s own text, run out of its box (spills), that a box further out cuts off
+// sideways (cutsOff), or [0] for none. A box that clips its own text is clippedText's first check. A line a box hides
+// above or below (an answer folded to no height) is not judged.
 function cutBeyond(el, run) {
   const [block, s] = layingOut(el);
-  if (s.overflowX !== "visible" || block.scrollWidth <= block.clientWidth + 1 || !textPlace(block, run)) return [0];
-  const own = block.getBoundingClientRect(), box = sideClip(block);
-  const inner = { left: own.left + parseFloat(s.borderLeftWidth), right: own.right - parseFloat(s.borderRightWidth) };
+  if (s.overflowX !== "visible" || !textPlace(block, run)) return [0];
+  if (!run.sides.has(block)) run.sides.set(block, sideClip(block));
+  const box = run.sides.get(block), lines = ownLines(el);
   let worst = [0];
-  for (const r of ownLines(el)) {
+  for (const r of lines) {
     if (overlap(r.top, r.bottom, box.top, box.bottom) <= (r.bottom - r.top) / 2 || overlap(r.left, r.right, box.left, box.right) <= TOL) continue;
-    const sides = [[r.right - box.right, r.right - inner.right, box.rightBy], [box.left - r.left, inner.left - r.left, box.leftBy]];
-    for (const [cut, spilled, by] of sides) if (cut > worst[0] && spilled > 1 && cutsOff(by, el)) worst = [cut, by];
+    for (const [side, cut, by] of [["right", r.right - box.right, box.rightBy], ["left", box.left - r.left, box.leftBy]]) {
+      if (cut > Math.max(worst[0], TOL) && cutsOff(by, el) && spills(r, side, block, by, lines.length === 1)) worst = [cut, by];
+    }
   }
   return worst;
 }
@@ -77,7 +98,7 @@ function clippedText(add, el, run) {
 function copyRules(add) {
   const blocks = [...document.querySelectorAll("p, li, dd, td, th, label, span, div, h1, h2, h3, h4, h5, h6, a, button, strong, b, em, small")]
     .filter(el => visible(el) && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()));
-  const run = { places: new Map(), rows: new Map() };   // text-overlap's measures of where text is drawn, once per audit
+  const run = { places: new Map(), rows: new Map(), sides: new Map() };   // where text is drawn, measured once per audit
   for (const el of blocks) {
     const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(" ");
     const text = (el.matches("p, li, dd") ? el.innerText : own).replace(/\s+/g, " ").trim();
