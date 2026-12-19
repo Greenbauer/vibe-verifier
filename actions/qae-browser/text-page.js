@@ -1,8 +1,8 @@
 // The copy rules of the layout audit (ui-audit-page.js, whose header lists every rule): text-wall, long-sentence,
 // raw-value and clipped-text, judged on each element that lays out text of its own. They were moved out of
 // ui-audit-page.js to keep that file under the repository's file-size limit. ui-audit.js runs this file beside
-// ui-audit-page.js and overlap-page.js as one script, so `visible`, `TOL`, `overlap` and text-overlap's measures of
-// where text is drawn (`textPlace`, `clips`, `clipTo`, `escaping`) come from there.
+// ui-audit-page.js, overlap-page.js and room-page.js as one script, so `visible`, `TOL`, `overlap`, text-overlap's
+// measures of where text is drawn (`textPlace`, `clips`, `clipTo`, `escaping`) and `contentEdges` come from there.
 const RAW = /\b(undefined|null|NaN)\b|\[object Object\]|\b[a-z]+_[a-z_]+\b|\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/;
 // A choice in a list a person picks from (an open listbox's option, a menu's item): read once and picked, so a list
 // that scrolls it sideways to show the rest of its name is no design.
@@ -48,11 +48,10 @@ function layingOut(el) {
   return [block, getComputedStyle(block)];
 }
 
-// The inside of `n`'s border on `side` ("left" or "right"), or with `content` the edge of its content box.
-function innerEdge(n, side, content) {
-  const s = getComputedStyle(n), r = n.getBoundingClientRect(), k = side === "right" ? "Right" : "Left";
-  const inset = parseFloat(s["border" + k + "Width"]) + (content ? parseFloat(s["padding" + k]) : 0);
-  return side === "right" ? r.right - inset : r.left + inset;
+// The inside of `n`'s border on `side` ("left" or "right").
+function innerEdge(n, side) {
+  const r = n.getBoundingClientRect(), border = parseFloat(getComputedStyle(n)[side === "right" ? "borderRightWidth" : "borderLeftWidth"]);
+  return side === "right" ? r.right - border : r.left + border;
 }
 
 // What may stand beside a label in a box that grows with it: a picture, an icon or a field.
@@ -74,7 +73,8 @@ function filled(n, run) {
     const r = range.getBoundingClientRect();
     if (r.width || r.height) [left, right] = [Math.min(left, r.left), Math.max(right, r.right)];
   }
-  const full = right - left >= innerEdge(n, "right", true) - innerEdge(n, "left", true) - 1;
+  const content = contentEdges(n);   // room-page.js
+  const full = right - left >= content.right - content.left - 1;
   run.filled.set(n, full);
   return full;
 }
@@ -87,17 +87,20 @@ function unwrapped(el) {
 
 // Whether line `r` of `el` runs out, on `side`, of a box between `block` (the box laying it out) and `clipper`: out of
 // `block` itself, or, when the text cannot wrap, out of a box further out that each box on the way grows with (filled:
-// a nowrap label in a flex item of an option, which grows to hold it). A box its text does not fill holds the text:
-// cut off, it is cut off whole with it (a carousel's next card, peeking in by design).
+// a nowrap label in a flex item of an option, which grows to hold it). A choice in a list whose boxes all grow with its
+// label up to the list (an option as wide as its name) ran past the list's edge with them, and counts too. A box its
+// text does not fill holds the text: cut off, it is cut off whole with it (a carousel's next card, peeking in by
+// design); and so, outside a list, does a box that grows with it straight to the box that cuts it (a tab or a crumb in
+// a strip that hides the rest, which a person scrolls to).
 function spills(r, side, el, block, clipper, run) {
   const sign = side === "right" ? 1 : -1, end = side === "right" ? r.right : r.left, nowrap = unwrapped(el);
-  let climbed = 0;
-  for (let n = block; n && n !== clipper; n = n.parentElement) {
+  let climbed = 0, n = block;
+  for (; n && n !== clipper; n = n.parentElement) {
     if (getComputedStyle(n).display === "contents") continue;
     if (sign * (end - innerEdge(n, side, false)) > 1) return true;
     if (!nowrap || ++climbed > GROWS || !filled(n, run)) return false;
   }
-  return false;
+  return n === clipper && Boolean(el.closest(CHOICE));
 }
 
 // [px, the box that cuts it]: the most of `el`'s own text, run out of its box (spills), that a box further out cuts off
@@ -122,7 +125,12 @@ function cutBeyond(el, run) {
 function clippedText(add, el, run) {
   const s = getComputedStyle(el);
   if (el.scrollWidth > el.clientWidth + 1 && /hidden|clip/.test(s.overflowX) && s.textOverflow !== "ellipsis") add("clipped-text", el, `${el.scrollWidth - el.clientWidth}px of text cut off`);
-  const [cut, by] = cutBeyond(el, run);
+  let cut = 0, by;
+  try {
+    [cut, by] = cutBeyond(el, run);
+  } catch {
+    // one odd element never costs the page's other findings, as in the other rule files
+  }
   if (cut > TOL) add("clipped-text", el, `${Math.round(cut)}px of its text, spilled out of its box, cut off by a box around it`, by);
 }
 
