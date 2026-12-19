@@ -43,7 +43,8 @@ SCREENS = {
     # The picker as it shipped: the first option scrolled into view, the last one a scroll away below. The same list
     # with each name in a span, a flex item that grows to hold it (the app's button while it shows a spinner wraps its
     # label so), the span inside its button but run out of the button, and again with the typed match highlighted in it.
-    # A list whose option is as wide as its name, which runs past the list with it. A menu that scrolls, its item a link that does
+    # A list whose option is as wide as its name, which runs past the list with it, and a menu whose item is inset by a
+    # margin. A menu that scrolls, its item a link that does
     # not wrap; and, outside any list, a card that hides what runs past it, whose button's label runs out of the button
     # and past the card.
     "bad": PICKER_STYLE + picker(PORTS)
@@ -51,6 +52,8 @@ SCREENS = {
     + picker(["Qingdao Liuting International Airport"], label=lambda port: "<span>Qingdao <mark>Liu</mark>ting International Airport</span>")
     + '<div role=listbox style="width:160px;overflow:auto;margin:24px;font:13px sans-serif">'
       '<div role=option style="width:max-content;white-space:nowrap">Xiamen Gaoqi International Airport</div></div>'
+    + '<div role=menu style="width:160px;overflow:hidden;margin:24px;padding:4px;font:13px sans-serif">'
+      '<div role=menuitem style="width:max-content;white-space:nowrap;margin:0 4px;padding:4px 8px">Duplicate this purchase order</div></div>'
     + '<div role=menu style="width:140px;overflow:auto;margin:24px;font:14px sans-serif">'
       '<a role=menuitem href="#" style="display:block;white-space:nowrap">Export as spreadsheet (CSV)</a></div>'
     + f'<div style="{CARD}"><button style="width:100%;white-space:nowrap;font:inherit">Request a freight quote now</button></div>',
@@ -58,10 +61,10 @@ SCREENS = {
     # holds it whole; and with a list as wide as its longest option. A code block whose lines scroll sideways by design,
     # outside any list; a carousel that hides its next card, which peeks in whole with its text inside it; a heading a
     # box folds away to no height; an option wider than its list but fitting inside its own button; and a carousel
-    # whose track holds its cards side by side, the next card peeking in with its one-line title, which the card holds,
-    # A strip of date chips, each a choice, that scrolls sideways with the next chip peeking in. And again with each
-    # card's price set to the card's right edge, aligned there and in a flex row's end, beside a
-    # phrase hidden by display:none and a hidden field (neither drawn, so neither fills the row).
+    # whose track holds its cards side by side, the next card peeking in with its one-line title, which the card holds;
+    # a strip of date chips, each a choice, that scrolls sideways with the next chip peeking in; and the carousel again
+    # with each card's price set to the card's right edge, aligned there and in a flex row's end, beside a phrase
+    # hidden by display:none and a hidden field (neither drawn, so neither fills the row).
     "good": PICKER_STYLE
     + picker(PORTS, extra=' style="white-space:normal"')
     + picker(PORTS, label=lambda port: f'<span title="{port}" style="display:block;overflow:hidden;text-overflow:ellipsis">{port}</span>')
@@ -150,8 +153,8 @@ class ClippedText(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         measured = json.loads(run.stdout.strip().splitlines()[-1])
         # The two long airport names, the second a scroll away below the list's foot; the names in a span; the menu's item;
-        # the card's button; the option as wide as its name.
-        expected = ["Export as spreadsheet (CSV)", "Ningbo-Zhoushan Port Authority Terminal", "Qingdao Liuting International Airport",
+        # the card's button; the option as wide as its name; the inset menu item.
+        expected = ["Duplicate this purchase order", "Export as spreadsheet (CSV)", "Ningbo-Zhoushan Port Authority Terminal", "Qingdao Liuting International Airport",
                     "Request a freight quote now",
                     "Shanghai Hongqiao International Airport", "Shanghai Pudong International Airport", "Xiamen Gaoqi International Airport"]
         self.assertEqual((measured["bad-375"], measured["bad-1280"]), (expected, expected))

@@ -88,7 +88,7 @@ function unwrapped(el) {
 // Whether line `r` of `el` runs out, on `side`, of a box between `block` (the box laying it out) and `clipper`: out of
 // `block` itself, or, when the text cannot wrap, out of a box further out that each box on the way grows with (filled:
 // a nowrap label in a flex item of an option, which grows to hold it). A choice in a list whose boxes all grow with its
-// label up to the list, starting at the list's own edge (an option as wide as its name, alone on its line), ran past the
+// label up to the list, alone on its line (an option as wide as its name, however it is inset), ran past the
 // list's far edge with them, and counts too; one further along a row of choices (a strip of date chips that scrolls)
 // is a choice peeking in by design. A box its
 // text does not fill holds the text: cut off, it is cut off whole with it (a carousel's next card, peeking in by
@@ -103,14 +103,18 @@ function spills(r, side, el, block, clipper, run) {
     if (!nowrap || ++climbed > GROWS || !filled(n, run)) return false;
     top = n;
   }
-  return n === clipper && Boolean(el.closest(CHOICE)) && startsAtEdge(top, clipper, side);
+  return n === clipper && Boolean(el.closest(CHOICE)) && aloneOnLine(top);
 }
 
-// Whether `box` starts at the edge of `list`'s content box opposite `side` (or before it, the list scrolled): the first
-// thing on its line.
-function startsAtEdge(box, list, side) {
-  const r = box.getBoundingClientRect(), content = contentEdges(list);
-  return side === "right" ? r.left <= content.left + 1 : r.right >= content.right - 1;
+// Whether no other box beside `box` shares its line: no sibling drawn with more than half of the shorter one's height
+// level with it (the chips of a strip, the cells of a grid row).
+function aloneOnLine(box) {
+  const r = box.getBoundingClientRect();
+  return ![...box.parentElement.children].some(other => {
+    if (other === box) return false;
+    const o = other.getBoundingClientRect();
+    return o.width > 0 && overlap(o.top, o.bottom, r.top, r.bottom) > Math.min(o.height, r.height) / 2;
+  });
 }
 
 // [px, the box that cuts it]: the most of `el`'s own text, run out of its box (spills), that a box further out cuts off
