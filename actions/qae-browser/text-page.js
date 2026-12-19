@@ -88,19 +88,29 @@ function unwrapped(el) {
 // Whether line `r` of `el` runs out, on `side`, of a box between `block` (the box laying it out) and `clipper`: out of
 // `block` itself, or, when the text cannot wrap, out of a box further out that each box on the way grows with (filled:
 // a nowrap label in a flex item of an option, which grows to hold it). A choice in a list whose boxes all grow with its
-// label up to the list (an option as wide as its name) ran past the list's edge with them, and counts too. A box its
+// label up to the list, starting at the list's own edge (an option as wide as its name, alone on its line), ran past the
+// list's far edge with them, and counts too; one further along a row of choices (a strip of date chips that scrolls)
+// is a choice peeking in by design. A box its
 // text does not fill holds the text: cut off, it is cut off whole with it (a carousel's next card, peeking in by
 // design); and so, outside a list, does a box that grows with it straight to the box that cuts it (a tab or a crumb in
 // a strip that hides the rest, which a person scrolls to).
 function spills(r, side, el, block, clipper, run) {
   const sign = side === "right" ? 1 : -1, end = side === "right" ? r.right : r.left, nowrap = unwrapped(el);
-  let climbed = 0, n = block;
+  let climbed = 0, n = block, top = block;
   for (; n && n !== clipper; n = n.parentElement) {
     if (getComputedStyle(n).display === "contents") continue;
-    if (sign * (end - innerEdge(n, side, false)) > 1) return true;
+    if (sign * (end - innerEdge(n, side)) > 1) return true;
     if (!nowrap || ++climbed > GROWS || !filled(n, run)) return false;
+    top = n;
   }
-  return n === clipper && Boolean(el.closest(CHOICE));
+  return n === clipper && Boolean(el.closest(CHOICE)) && startsAtEdge(top, clipper, side);
+}
+
+// Whether `box` starts at the edge of `list`'s content box opposite `side` (or before it, the list scrolled): the first
+// thing on its line.
+function startsAtEdge(box, list, side) {
+  const r = box.getBoundingClientRect(), content = contentEdges(list);
+  return side === "right" ? r.left <= content.left + 1 : r.right >= content.right - 1;
 }
 
 // [px, the box that cuts it]: the most of `el`'s own text, run out of its box (spills), that a box further out cuts off

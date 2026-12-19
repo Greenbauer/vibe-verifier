@@ -59,7 +59,8 @@ SCREENS = {
     # outside any list; a carousel that hides its next card, which peeks in whole with its text inside it; a heading a
     # box folds away to no height; an option wider than its list but fitting inside its own button; and a carousel
     # whose track holds its cards side by side, the next card peeking in with its one-line title, which the card holds,
-    # and again with each card's price set to the card's right edge, aligned there and in a flex row's end, beside a
+    # A strip of date chips, each a choice, that scrolls sideways with the next chip peeking in. And again with each
+    # card's price set to the card's right edge, aligned there and in a flex row's end, beside a
     # phrase hidden by display:none and a hidden field (neither drawn, so neither fills the row).
     "good": PICKER_STYLE
     + picker(PORTS, extra=' style="white-space:normal"')
@@ -71,6 +72,9 @@ SCREENS = {
     + "</div>"
     + '<div style="height:0;overflow:hidden"><h3 style="white-space:nowrap;width:40px">Folded away by its section</h3></div>'
     + '<div role=listbox style="width:160px;overflow:auto;font:13px sans-serif"><div role=option style="width:200px">Ningbo-Zhoushan Port Terminal</div></div>'
+    + '<div role=listbox style="display:flex;gap:6px;width:330px;overflow-x:auto;font:14px sans-serif">'
+    + "".join(f'<div role=option style="flex:none;white-space:nowrap;padding:4px 10px;border:1px solid #ccc">{day} {d} Dec</div>'
+              for d, day in zip(range(22, 29), ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])) + "</div>"
     + '<div style="width:300px;overflow:hidden;font:14px sans-serif"><div style="display:flex">'
     + "".join(f'<div style="flex:0 0 70%;padding:8px;box-sizing:border-box"><h4 style="white-space:nowrap;margin:0">Lane {i}</h4>'
               f'<p style="margin:0">Shanghai to Long Beach</p></div>' for i in range(3)) + "</div></div>"
