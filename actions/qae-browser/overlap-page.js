@@ -1,7 +1,7 @@
 // The text-overlap rule of the layout audit (ui-audit-page.js, whose header lists every rule): two runs of text a
 // person sees printed one over the other. A subscribed app's phone bar (2026-12-07) gave each of six items a 54px
 // column and an 11px label that could not wrap, so "Transactions" spilled out of its column over "Shipments" beside it;
-// clipped-text judges only text its own box cuts off, and touching only bordered or filled controls, so nothing measured
+// clipped-text judges only text a box cuts off, not text left showing over its neighbour, and touching only bordered or filled controls, so nothing measured
 // it. ui-audit.js runs this file beside the other rule files as one script, so TOL, CLEAR, `overlap`, `rendered` and
 // `iconText` come from there.
 //

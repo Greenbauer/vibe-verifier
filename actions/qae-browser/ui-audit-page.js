@@ -24,7 +24,9 @@
 //     long-sentence       a sentence of more than 32 words
 //     raw-value           text a person should never read: undefined, null, NaN, [object Object],
 //                         a snake_case identifier, an ISO timestamp or a UUID, outside code
-//     clipped-text        text its box cuts off with no ellipsis (these four: text-page.js)
+//     clipped-text        text its box cuts off with no ellipsis, or text that runs out of its box and a box around it
+//                         cuts off: one that hides what runs past it, or a list that scrolls its choices sideways (an
+//                         open listbox's option wider than the list) (these four: text-page.js)
 //     clipped-value       a select's option, or a read-only, disabled or number field's value,
 //                         wider than the field shows (value-page.js; a field a person types into is cramped-field's)
 //     glyph-off-center    the mark inside a badge, avatar or check circle (a count, initials, an
