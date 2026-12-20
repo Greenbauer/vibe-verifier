@@ -107,14 +107,22 @@ function spills(r, side, el, block, clipper, run) {
 }
 
 // Whether no other box beside `box` shares its line: no sibling drawn with more than half of the shorter one's height
-// level with it (the chips of a strip, the cells of a grid row).
+// level with it (the chips of a strip, the cells of a grid row). A sibling a person cannot see (a screen-reader-only
+// count) or one placed out of the line's flow while `box` is in it (a highlight bar or a check mark set over the
+// option) shares no line with it. Boxes placed out of flow alike (the rows of a list that draws only what is in view)
+// are still judged against each other.
 function aloneOnLine(box) {
-  const r = box.getBoundingClientRect();
+  const r = box.getBoundingClientRect(), placed = outOfFlow(box);
   return ![...box.parentElement.children].some(other => {
-    if (other === box) return false;
+    if (other === box || !visible(other) || outOfFlow(other) !== placed) return false;
     const o = other.getBoundingClientRect();
-    return o.width > 0 && overlap(o.top, o.bottom, r.top, r.bottom) > Math.min(o.height, r.height) / 2;
+    return overlap(o.top, o.bottom, r.top, r.bottom) > Math.min(o.height, r.height) / 2;
   });
+}
+
+function outOfFlow(n) {
+  const position = getComputedStyle(n).position;
+  return position === "absolute" || position === "fixed";
 }
 
 // [px, the box that cuts it]: the most of `el`'s own text, run out of its box (spills), that a box further out cuts off

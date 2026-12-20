@@ -44,7 +44,8 @@ SCREENS = {
     # with each name in a span, a flex item that grows to hold it (the app's button while it shows a spinner wraps its
     # label so), the span inside its button but run out of the button, and again with the typed match highlighted in it.
     # A list whose option is as wide as its name, which runs past the list with it, and a menu whose item is inset by a
-    # margin. A menu that scrolls, its item a link that does
+    # margin, and lists where that option has beside it only what is not on its line: a count for screen readers, a
+    # highlight bar placed under it, a check mark placed over it. A menu that scrolls, its item a link that does
     # not wrap; and, outside any list, a card that hides what runs past it, whose button's label runs out of the button
     # and past the card.
     "bad": PICKER_STYLE + picker(PORTS)
@@ -54,6 +55,15 @@ SCREENS = {
       '<div role=option style="width:max-content;white-space:nowrap">Xiamen Gaoqi International Airport</div></div>'
     + '<div role=menu style="width:160px;overflow:hidden;margin:24px;padding:4px;font:13px sans-serif">'
       '<div role=menuitem style="width:max-content;white-space:nowrap;margin:0 4px;padding:4px 8px">Duplicate this purchase order</div></div>'
+    + "".join(f'<div role=listbox style="position:relative;width:160px;overflow:auto;margin:24px;font:13px sans-serif">{beside}'
+              f'<div role=option style="width:max-content;white-space:nowrap;padding:4px 8px">{port}</div>'
+              "<div role=option style=\"padding:4px 8px\">Xi'an</div></div>" for beside, port in [
+        ('<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">3 results</span>',
+         "Guangzhou Baiyun International Airport"),
+        ('<div style="position:absolute;left:0;right:0;top:0;height:24px;background:#eef;z-index:-1"></div>',
+         "Shenzhen Baoan International Airport"),
+        ('<span style="position:absolute;right:4px;top:8px;width:12px;height:12px;background:#000"></span>',
+         "Chongqing Jiangbei International Airport")])
     + '<div role=menu style="width:140px;overflow:auto;margin:24px;font:14px sans-serif">'
       '<a role=menuitem href="#" style="display:block;white-space:nowrap">Export as spreadsheet (CSV)</a></div>'
     + f'<div style="{CARD}"><button style="width:100%;white-space:nowrap;font:inherit">Request a freight quote now</button></div>',
@@ -62,7 +72,8 @@ SCREENS = {
     # outside any list; a carousel that hides its next card, which peeks in whole with its text inside it; a heading a
     # box folds away to no height; an option wider than its list but fitting inside its own button; and a carousel
     # whose track holds its cards side by side, the next card peeking in with its one-line title, which the card holds;
-    # a strip of date chips, each a choice, that scrolls sideways with the next chip peeking in; and the carousel again
+    # a strip of date chips, each a choice, that scrolls sideways with the next chip peeking in, and the strip again with
+    # each chip placed at its own spot (a strip that draws only the chips in view); and the carousel again
     # with each card's price set to the card's right edge, aligned there and in a flex row's end, beside a phrase
     # hidden by display:none and a hidden field (neither drawn, so neither fills the row).
     "good": PICKER_STYLE
@@ -78,6 +89,10 @@ SCREENS = {
     + '<div role=listbox style="display:flex;gap:6px;width:330px;overflow-x:auto;font:14px sans-serif">'
     + "".join(f'<div role=option style="flex:none;white-space:nowrap;padding:4px 10px;border:1px solid #ccc">{day} {d} Dec</div>'
               for d, day in zip(range(22, 29), ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])) + "</div>"
+    + '<div role=listbox style="position:relative;height:30px;width:330px;overflow-x:auto;font:14px sans-serif">'
+    + "".join(f'<div role=option style="position:absolute;left:{i * 92}px;white-space:nowrap;padding:4px 10px;border:1px solid #ccc">'
+              f'{day} {d} Dec</div>' for i, (d, day) in enumerate(zip(range(22, 29), ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])))
+    + "</div>"
     + '<div style="width:300px;overflow:hidden;font:14px sans-serif"><div style="display:flex">'
     + "".join(f'<div style="flex:0 0 70%;padding:8px;box-sizing:border-box"><h4 style="white-space:nowrap;margin:0">Lane {i}</h4>'
               f'<p style="margin:0">Shanghai to Long Beach</p></div>' for i in range(3)) + "</div></div>"
@@ -153,10 +168,11 @@ class ClippedText(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         measured = json.loads(run.stdout.strip().splitlines()[-1])
         # The two long airport names, the second a scroll away below the list's foot; the names in a span; the menu's item;
-        # the card's button; the option as wide as its name; the inset menu item.
-        expected = ["Duplicate this purchase order", "Export as spreadsheet (CSV)", "Ningbo-Zhoushan Port Authority Terminal", "Qingdao Liuting International Airport",
-                    "Request a freight quote now",
-                    "Shanghai Hongqiao International Airport", "Shanghai Pudong International Airport", "Xiamen Gaoqi International Airport"]
+        # the card's button; the option as wide as its name; the inset menu item; the options beside what is not on their line.
+        expected = ["Chongqing Jiangbei International Airport", "Duplicate this purchase order", "Export as spreadsheet (CSV)",
+                    "Guangzhou Baiyun International Airport", "Ningbo-Zhoushan Port Authority Terminal", "Qingdao Liuting International Airport",
+                    "Request a freight quote now", "Shanghai Hongqiao International Airport", "Shanghai Pudong International Airport",
+                    "Shenzhen Baoan International Airport", "Xiamen Gaoqi International Airport"]
         self.assertEqual((measured["bad-375"], measured["bad-1280"]), (expected, expected))
         self.assertEqual((measured["good-375"], measured["good-1280"]), ([], []))
         # Typed into, the picker opens its list, and the hook's measure 0.6 seconds after the typing stops records it.
