@@ -14,8 +14,8 @@ ARG UBUNTU=ubuntu:24.04@sha256:008173c23f95b170204355c12626cb5a965d779a7e1283b09
 FROM --platform=linux/amd64 ${UBUNTU} AS fetch
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 
-ARG RUNNER_VERSION=2.337.0
-ARG RUNNER_SHA256=70920811a4f8ad4328818682bca5c6469c1c942fab52448868071d0063816613
+ARG RUNNER_VERSION=2.339.1
+ARG RUNNER_SHA256=54f810059f43463d2caf9d57fec2fc04fab8f57fd207c6d77be57ff7f07ba11f
 ARG NODE_VERSION=22.23.3
 ARG NODE_SHA256=df450af89261115ef9f9e3830c3eeb2cc9213b63c720b1af623cb5dcbe2e02de
 ARG BUN_VERSION=1.4.2
@@ -72,7 +72,7 @@ ENV LANG=C.UTF-8 SUPABASE_HOME=/tmp/supabase-home
 COPY --from=fetch /out/ /
 
 # The one apt layer: base tools, psql (noble's PostgreSQL 16 client: a job's own tests may shell
-# out to it), the runner's .NET libraries (its installdependencies.sh list for noble),
+# out to it), the runner's libraries (its installdependencies.sh list for noble),
 # Python 3.12, the pinned Docker CE engine, and Playwright's Chromium OS packages, then clean.
 RUN export DEBIAN_FRONTEND=noninteractive; \
     apt-get update; \
@@ -82,7 +82,7 @@ RUN export DEBIAN_FRONTEND=noninteractive; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
       curl git jq openssh-client procps rsync unzip xz-utils postgresql-client \
-      libicu74 libkrb5-3 liblttng-ust1t64 libssl3t64 zlib1g \
+      libicu74 libkrb5-3 liblttng-ust1t64 libssl3t64 zlib1g libatomic1 \
       python3 python3-pip python3-venv \
       "docker-ce=${DOCKER_VERSION}" "docker-ce-cli=${DOCKER_VERSION}" "containerd.io=${CONTAINERD_VERSION}"; \
     npx --yes "playwright@${PLAYWRIGHT_VERSION}" install-deps chromium; \

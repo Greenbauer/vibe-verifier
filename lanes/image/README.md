@@ -27,7 +27,7 @@ values checkout), not a file here.
 | Component | Version | Pinned by | Source of the pin |
 |---|---|---|---|
 | Base | `ubuntu:24.04` | index digest `sha256:008173c2…3ca3` | Docker Hub registry API |
-| GitHub Actions runner | 2.337.0, in `/opt/actions-runner` | sha256 `70920811…6613` | the release notes' SHA-256 list |
+| GitHub Actions runner | 2.339.1, in `/opt/actions-runner` | sha256 `54f81005…a11f` | the release notes' SHA-256 list, equal to the release asset digest (2026-12-26) |
 | Node.js | 22.23.3 (latest 22.x) | sha256 `df450af8…02de` | `SHASUMS256.txt`, whose signature checked out against nodejs/release-keys |
 | pnpm | corepack shims (`corepack enable pnpm`) | Node's bundled corepack | corepack fetches the version a `packageManager` field asks for |
 | bun | 1.4.2 | sha256 `36368fae…a913` | release asset digest, equal to the release's `SHASUMS256.txt` |
@@ -39,7 +39,7 @@ values checkout), not a file here.
 | gitleaks | 8.30.1 | sha256 `551f6fc8…70eb` | release asset digest, equal to `checksums.txt`; also Vibe Verifier's `gates/_tools.py` pin, so the gitleaks gate uses this binary instead of downloading one |
 | Docker CE engine and CLI | `5:29.8.1-1~ubuntu.24.04~noble`, containerd.io `2.3.6-1~ubuntu.24.04~noble` | apt version pins; Docker's repository key by sha256 `1500c1f5…a570` (fingerprint `9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88`) | download.docker.com noble `Packages` index |
 | Chromium's OS packages | from `npx playwright@1.58.1 install-deps chromium` at build time | Playwright version | the `@playwright/test` version a served repository's lockfile resolved on 2026-09-25 |
-| The runner's .NET libraries | libicu74, libkrb5-3, liblttng-ust1t64, libssl3t64, zlib1g | Ubuntu archive | the runner's own `bin/installdependencies.sh` list for noble |
+| The runner's libraries | libicu74, libkrb5-3, liblttng-ust1t64, libssl3t64, zlib1g, and libatomic1, which Node 25 and newer need | Ubuntu archive | the runner's own `bin/installdependencies.sh` list for noble |
 
 Not in the image: `sudo` (no job step needs root; hosted-only steps are guarded by
 `runner.environment`), Playwright's browsers (a job's `npx playwright install chromium` downloads
@@ -54,8 +54,11 @@ and the inner engine run one release.
 Change the `ARG` in the `Dockerfile`, taking the new sha256 from the source named above, never
 from a mirror. Any change to a file in this directory except `*.md` changes the image tag's hash,
 so the build script's default mode or the next weekly `--refresh` builds it. Bump `RUNNER_VERSION`
-with each runner release: a JIT runner auto-updates, and an outdated one downloads the new release
-(about 230 MB) into every job's home before taking the job.
+with each runner release. GitHub stops serving old versions: the listener then exits with "Runner
+version v... is deprecated and cannot receive messages", every slot ends with exit 75, and no job
+runs until the image is rebuilt on a newer version (2.337.0, 2026-12-25). An outdated version that
+is still served updates itself first, downloading the new release into every job's home. Since
+2.339.0 the package carries Node 24 only, and an action that asks for `node20` runs on Node 24.
 
 `SUPABASE_VERSION` and the workflows must move together; see "Staying pull-free" below.
 
@@ -106,14 +109,14 @@ reached a step only as the SIGTERM. Exit codes:
 `/home/runner`, where the slot volume is mounted. It cannot run in place: it writes into its own
 root directory (the decoded JIT files `.runner`, `.credentials` and `.credentials_rsaparams`,
 `run-helper.sh`, `_diag`, any self-update) and derives that root from the real path of `bin/`
-(`Runner.Listener/Runner.cs` and `Runner.Common/HostContext.cs` at v2.337.0), so a read-only
+(`Runner.Listener/Runner.cs` and `Runner.Common/HostContext.cs` at v2.339.1), so a read-only
 `/opt/actions-runner` or a symlinked `bin/` would fail. At each job the entrypoint copies `bin/`
 (about 80 MB) and the start scripts to `/home/runner/actions-runner` and links `externals/` (about
-590 MB, only read) back to `/opt/actions-runner`. The work folder is `/home/runner/_work`: the
+330 MB, only read) back to `/opt/actions-runner`. The work folder is `/home/runner/_work`: the
 listener mints the JIT config with that `work_folder`.
 
 **The JIT hand-off.** The entrypoint reads `/run/jit` (0400, root) and passes it to `run.sh` in
-`ACTIONS_RUNNER_INPUT_JITCONFIG`. Runner 2.337.0 reads that variable for `--jitconfig`
+`ACTIONS_RUNNER_INPUT_JITCONFIG`. Runner 2.339.1 reads that variable for `--jitconfig`
 (`src/Runner.Listener/CommandSettings.cs`: any `ACTIONS_RUNNER_INPUT_<arg>`), masks it as a
 secret, and removes it from the listener's environment. It never appears in an argv, so host `ps`
 does not show it, and it is never logged. It does stay in the environment of the `run.sh` and
