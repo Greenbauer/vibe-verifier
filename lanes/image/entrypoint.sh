@@ -39,7 +39,7 @@
 # (the decoded JIT files .runner/.credentials/.credentials_rsaparams, run-helper.sh, _diag,
 # self-update staging) and derives that root from the real path of bin/, so it cannot run from the
 # read-only image and a symlinked bin/ would not help. The entrypoint copies bin/ (about 80 MB) and
-# the start scripts to /home/runner/actions-runner and links externals/ (about 590 MB, only ever
+# the start scripts to /home/runner/actions-runner and links externals/ (about 330 MB, only ever
 # read) back. The lane mints the JIT config with work_folder /home/runner/_work.
 set -euo pipefail
 
@@ -135,7 +135,7 @@ run_job() {
   fi
   install_runner
   start_dockerd
-  # run-helper.sh looks for the self-update flag file in the working directory: the runner root.
+  # The runner root is the working directory, as when a person starts run.sh from it.
   cd "$RUNNER_ROOT"
   log "starting the runner as $RUNNER_USER for one job"
   # Only the child's environment carries the config. RUNNER_MANUALLY_TRAP_SIG makes run.sh forward
