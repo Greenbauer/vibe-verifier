@@ -72,7 +72,7 @@ ENV LANG=C.UTF-8 SUPABASE_HOME=/tmp/supabase-home
 COPY --from=fetch /out/ /
 
 # The one apt layer: base tools, psql (noble's PostgreSQL 16 client: a job's own tests may shell
-# out to it), the runner's .NET libraries (its installdependencies.sh list for noble),
+# out to it), the runner's libraries (its installdependencies.sh list for noble),
 # Python 3.12, the pinned Docker CE engine, and Playwright's Chromium OS packages, then clean.
 RUN export DEBIAN_FRONTEND=noninteractive; \
     apt-get update; \
@@ -82,7 +82,7 @@ RUN export DEBIAN_FRONTEND=noninteractive; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
       curl git jq openssh-client procps rsync unzip xz-utils postgresql-client \
-      libicu74 libkrb5-3 liblttng-ust1t64 libssl3t64 zlib1g \
+      libicu74 libkrb5-3 liblttng-ust1t64 libssl3t64 zlib1g libatomic1 \
       python3 python3-pip python3-venv \
       "docker-ce=${DOCKER_VERSION}" "docker-ce-cli=${DOCKER_VERSION}" "containerd.io=${CONTAINERD_VERSION}"; \
     npx --yes "playwright@${PLAYWRIGHT_VERSION}" install-deps chromium; \

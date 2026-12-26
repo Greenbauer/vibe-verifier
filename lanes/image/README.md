@@ -39,7 +39,7 @@ values checkout), not a file here.
 | gitleaks | 8.30.1 | sha256 `551f6fc8…70eb` | release asset digest, equal to `checksums.txt`; also Vibe Verifier's `gates/_tools.py` pin, so the gitleaks gate uses this binary instead of downloading one |
 | Docker CE engine and CLI | `5:29.8.1-1~ubuntu.24.04~noble`, containerd.io `2.3.6-1~ubuntu.24.04~noble` | apt version pins; Docker's repository key by sha256 `1500c1f5…a570` (fingerprint `9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88`) | download.docker.com noble `Packages` index |
 | Chromium's OS packages | from `npx playwright@1.58.1 install-deps chromium` at build time | Playwright version | the `@playwright/test` version a served repository's lockfile resolved on 2026-09-25 |
-| The runner's .NET libraries | libicu74, libkrb5-3, liblttng-ust1t64, libssl3t64, zlib1g | Ubuntu archive | the runner's own `bin/installdependencies.sh` list for noble |
+| The runner's libraries | libicu74, libkrb5-3, liblttng-ust1t64, libssl3t64, zlib1g, and libatomic1, which Node 25 and newer need | Ubuntu archive | the runner's own `bin/installdependencies.sh` list for noble |
 
 Not in the image: `sudo` (no job step needs root; hosted-only steps are guarded by
 `runner.environment`), Playwright's browsers (a job's `npx playwright install chromium` downloads
