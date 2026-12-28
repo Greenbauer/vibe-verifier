@@ -1872,5 +1872,23 @@ A script the explorer runs in the page must not change the page's own elements: 
 `PUT` from a script, then set `textContent` on the app's `<main>` to show the 403 it got back. That deleted the nodes
 React owned, React's next update threw `NotFoundError: Failed to execute 'removeChild' on 'Node'`, and the run failed
 on that uncaught exception although no page of the site throws it. The gate judges that exception like any other, and
-nothing excuses it: the prompt tells the explorer instead to return what a script read, append an element of its own
-to `document.body`. Opening the URL in a new tab is no substitute: it sends a `GET` the page never makes.
+nothing excuses it: the prompt tells the explorer instead to return what a script read.
+
+Nor may a script add an element or text of its own. Until 2026-12-28 the prompt suggested one appended to
+`document.body` to show an API's answer, and on a consumer's run of 2026-12-24 the explorer prepended a `<pre>` with
+the raw JSON to the app's `<main>`. The line did not wrap, the harness measured the page at 375 pixels, and `ui-audit`
+failed the run on a sideways scroll the site does not have. The hooks measure what a page shows and cannot tell who put
+it there, so leaving such elements out of the audit would mean trusting the explorer to mark them.
+
+So a script that would put something on the page is refused before it runs:
+[`actions/qae-browser/script-guard.js`](../../actions/qae-browser/script-guard.js), called by the session-log hook
+([above](#a-call-that-throws)), reads the code of `browser_evaluate` and `browser_run_code_unsafe` for the calls that
+insert or rewrite (`prepend`, `appendChild`, `innerHTML =`, `setContent`, ...). The explorer gets an error that says why
+and what to do instead: return what the script read and quote it in the step's line. Nothing in a refused script is sent,
+so its call, in the session log like any other, never excuses a 4xx the page logged meanwhile
+([above](#a-request-the-explorers-own-script-sent)). A script that reads, sends a request or fills a `FormData` runs.
+In 399 script calls of twenty explorers on a consumer, the guard refuses three, each one a `<pre>` holding an API's
+answer. It matches the code's text, so it errs both ways: HTML parsed by setting a detached element's `innerHTML` is
+refused too (`DOMParser` runs), and a rarer way in (bare text appended through a variable, `Range.insertNode`,
+`nodeValue`) gets by and is measured as before. Opening the
+URL in a new tab is no substitute for the answer a script returns: it sends a `GET` the page never makes.

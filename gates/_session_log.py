@@ -23,6 +23,8 @@ REF_ID = re.compile(r"(?:f[0-9]+)?e[0-9]+")
 PAGE_URL = re.compile(r"^- Page URL: (?P<url>\S+)", re.MULTILINE)
 # What a call's Result says it logged to the console (its `events`): a console log of the evidence and its lines.
 CONSOLE_LINK = re.compile(r"New console entries: (?P<path>\S+?)#L(?P<first>[0-9]+)(?:-L(?P<last>[0-9]+))?")
+# How script-guard.js's error opens, on the call's Result.
+NEVER_RAN = "Error: Not run, and nothing in it was sent:"
 ARGS = re.compile(r"```json\n(?P<json>.*?)\n```", re.DOTALL)
 
 
@@ -111,6 +113,12 @@ def result_field(result, field):
     except (AttributeError, ValueError):
         return ""
     return value if isinstance(value, str) else ""
+
+
+def never_ran(result):
+    """Whether the harness refused the call before its script ran (actions/qae-browser/script-guard.js): it sent nothing,
+    and what its Result says was logged came from the page. A script that throws these words itself only loses an excuse."""
+    return result_field(result, "error").startswith(NEVER_RAN)
 
 
 def page_urls(result):

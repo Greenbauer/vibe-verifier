@@ -15,12 +15,15 @@
 //     logs it like any other call;
 //   - a call callTool still answers without logging (its result failed to render, an unknown tool, invalid arguments)
 //     is logged with the answer the explorer got, when it was answered, as the build logs every other call.
+// A script that would put something on the page is refused here, before its handler runs (script-guard.js), and logged as
+// a call that threw.
 // A build without BrowserBackend.callTool or browserTools stops the server: a silent miss would bring the gap back.
 // Playwright names an error after the library call nearest a frame outside it, so a call that fails inside a tool's
 // handler now reads `object.handle: ...` where it read `browserBackend.callTool: ...`; a script's own calls keep their
 // names (`page.waitForURL: ...`). No gate reads that prefix.
 const { createRequire } = require("module");
 const path = require("path");
+const guard = require("./script-guard.js");
 
 const WRAPPED = Symbol.for("vibe-verifier.session-log");
 
@@ -34,6 +37,7 @@ function install(core) {
     const handle = tool.handle;
     tool.handle = async function (context, params, response, signal) {
       try {
+        await guard.check(tool.schema.name, params, response);
         return await handle.call(this, context, params, response, signal);
       } catch (error) {
         response.addError(String(error));

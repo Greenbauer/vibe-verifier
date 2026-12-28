@@ -184,14 +184,17 @@ class AccessFirst(unittest.TestCase):
 class PageLeftToTheSite(unittest.TestCase):
     """The prompt has a script the explorer runs leave the page's own elements alone, because the site's next update
     throws on nodes a script removed, and the gate fails that uncaught exception (a consumer's explorer set textContent
-    on React's <main> to show an API's 403, and React's next commit threw on removeChild, 2026-12-05)."""
+    on React's <main> to show an API's 403, and React's next commit threw on removeChild, 2026-12-05), and has it add
+    nothing of its own, because the layout audit measures the page with it (tests/test_qae_ui_audit_script.py)."""
     setUp, run_gate = test_qae_artifacts.QaeArtifacts.setUp, test_qae_artifacts.QaeArtifacts.run_gate
 
     def test_the_prompt_forbids_rewriting_the_page_and_the_gate_fails_the_exception_it_prevents(self):
         prompt = " ".join(Path(_qae_prompt.PROMPT).read_text().split())
         self.assertIn("Nor does a script change the page's own elements: never set textContent, innerHTML or outerHTML "
                       "on them, and never remove, replace or move them.", prompt)
-        self.assertIn("return it from the script or append an element of your own to document.body.", prompt)
+        self.assertIn("Nor does a script add an element or text of its own to the page, not even to document.body:", prompt)
+        self.assertIn("Return what a script read, such as an API's answer, from the script and quote it in the step's line;",
+                      prompt)
         thrown = ("NotFoundError: Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of "
                   "this node.")
         write(self.root, {"console-1.log": "[   349ms] %s\n    at http://localhost:3000/_next/static/chunks/main.js:1:2\n"
