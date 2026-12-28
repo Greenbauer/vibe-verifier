@@ -222,6 +222,13 @@ class Grader(unittest.TestCase):
         shards = json.loads((self.work / "art" / "copy-grades.json").read_text())["shards"]
         self.assertEqual([s["ids"] for s in shards], [[_copy_audit.block_id("Sync NS record")], [_copy_audit.block_id("Save")]])
 
+    def test_every_grader_runs_with_plugins_off_so_none_loads_the_accounts_plugin_catalog(self):
+        # The explorer leaves the catalog in the Codex home the graders share, and each of four graders at once read
+        # it whole: about 1 GB each, more than their runner holds (2026-12-23).
+        self.assertEqual(self.run_grader("--grade-only", "--max-blocks", "1").returncode, 0)
+        calls = [json.loads(line)[0] for line in (self.work / "calls.jsonl").read_text().splitlines()]
+        self.assertEqual([("-c", "features.plugins=false") in list(zip(call, call[1:])) for call in calls], [True, True])
+
     def test_without_grade_only_it_runs_the_gate_on_what_it_graded(self):
         result = self.run_grader("--all")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)

@@ -15,7 +15,8 @@ So a FAIL whose one anchor is a comparison step is put to a second model before 
    ([`prompt.md`](prompt.md)) and output schema ([`schema.json`](schema.json)) are the only copies. It answers
    `confirmed` (is a difference the claim names really there?), `other` (does the claim also say something the
    two images cannot settle, such as a step it could not check or a request that failed?) and a reason. It runs on the proof audit's Codex
-   runner code (tools/codex's lockfile, a ChatGPT-managed login, the user's config ignored).
+   runner code (tools/codex's lockfile, a ChatGPT-managed login, the user's config ignored,
+   plugins off).
 2. **Record.** Each answer goes to `qae/ACn-reference-check.json`: the step, the reference, the claim, the
    digests of both images, the answer, or the reason there is none (a usage limit, a timeout). Records left from
    before are removed first.

@@ -56,8 +56,8 @@ QAE workflow so its required `Acceptance criteria` check (`qae-verify` in a copy
    ChatGPT-managed Codex login (`$HOME/.codex-qae`, checked as `actions/qae-codex` checks it): runs
    `bin/vibe-verifier proof-audit --requirements <plan> --shard K`, which writes `<K>.json` (the IDs it
    was given, the model's output, and the Codex CLI's own error when the run failed). Codex runs from
-   the catalog's lockfile with the runner's config ignored, the output schema enforced, and stdin
-   closed; a run that changed the working tree is refused. The job uploads the file as an artifact,
+   the catalog's lockfile with the runner's config ignored, plugins off, the output schema enforced, and
+   stdin closed; a run that changed the working tree is refused. The job uploads the file as an artifact,
    always. Its sandbox is `danger-full-access`, as the QAE explorer's: on a Linux runner in an
    unprivileged container Codex's read-only sandbox (bubblewrap) cannot start
    (`bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`), every read the model tries fails,

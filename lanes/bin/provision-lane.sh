@@ -331,6 +331,10 @@ EOF
 # (2026-09-28). --oom-score-adj 1000 makes the runner's own processes the kernel's first choice
 # under memory pressure; Sysbox lets a container lower its own score again, so the slice's hard cap,
 # not this flag, is what protects the rest of the machine.
+# PIPELINE_JOB_OOMSCOREADJ is the score the runner gives each step's process (actions/runner
+# src/Runner.Sdk/ProcessInvoker.cs, 500 without it). At 500 a job that fills its container loses
+# the runner first, small as it is, and GitHub reports a lost machine with no log. At the runner's
+# own 1000 the kernel takes the largest process, so the step that filled the memory is what fails.
 # The memory is the lane's container.memory unless a kind's is passed (the wait kind's wait.memory).
 # A lane with npm_registry sets it for the job's package managers: npm_config_registry is read by
 # npm, pnpm, yarn 1 and bun, and COREPACK_NPM_REGISTRY by corepack, which downloads pnpm itself
@@ -338,7 +342,7 @@ EOF
 container_flags() {
   printf '%s ' --runtime=sysbox-runc --network "$NAME" --cgroup-parent "$SLICE" \
     --memory "${1:-$CONTAINER_MEMORY}" --pids-limit "$PIDS" --tmpfs "/tmp:size=$TMP_SIZE,exec" \
-    --oom-score-adj 1000 --dns 1.1.1.1 --dns 8.8.8.8
+    --oom-score-adj 1000 -e PIPELINE_JOB_OOMSCOREADJ=1000 --dns 1.1.1.1 --dns 8.8.8.8
   [ -z "$NPM_REGISTRY" ] || printf '%s ' -e "npm_config_registry=$NPM_REGISTRY/" -e "COREPACK_NPM_REGISTRY=$NPM_REGISTRY"
 }
 
