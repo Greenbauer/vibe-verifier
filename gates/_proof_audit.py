@@ -127,8 +127,13 @@ def codex_command(args, prompt, last, schema=SCHEMA, images=()):
         codex = os.path.join(ensure_node_tool("codex"), "node_modules", ".bin", "codex")
     # `--image` takes several files, so they go before the next flag, never just before the prompt.
     attached = [part for image in images for part in ("--image", os.path.abspath(image))]
+    # features.plugins=false: a grader uses no plugin, and with plugins on the CLI reads the account's whole plugin
+    # catalog at start when the home holds one, as it does after a long run such as the QAE explorer's. The catalog was
+    # 277 MB on 2026-12-22, and each grader reached about 1 GB: four at once filled a 4 GB runner and killed it.
+    # features.remote_plugin=false is not enough: the CLI still reads the file (600 MB).
     command = [codex, "exec"] + attached + ["--json", "--ephemeral", "--ignore-user-config", "--ignore-rules",
                "--sandbox", args.sandbox, "-c", 'approval_policy="never"', "-c", 'cli_auth_credentials_store="file"',
+               "-c", "features.plugins=false",
                "--cd", os.path.abspath(args.repo), "--output-schema", schema, "-o", last]
     if args.model:
         command += ["--model", args.model]

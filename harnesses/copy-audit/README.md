@@ -17,7 +17,7 @@ The copy audit reads it the way a person would, and holds that reading to the re
    no page, no repository, no pull request. Its prompt ([`prompt.md`](prompt.md)) and output schema
    ([`schema.json`](schema.json)) are the only copies. For each block it answers PASS, or FAIL with the rule it
    breaks most, the exact sentence or phrase that breaks it, and the whole block rewritten. It runs on the proof
-   audit's Codex runner code (tools/codex's lockfile, a ChatGPT-managed login, the user's config ignored), in
+   audit's Codex runner code (tools/codex's lockfile, a ChatGPT-managed login, the user's config ignored, plugins off), in
    shards of at most 120 blocks, and writes `copy-grades.json` beside the record.
 3. **Judge.** The [`copy-audit`](../../gates/copy_audit.py) gate, deterministic, checks that every block on the
    declared site was graded in a shard that ran, and that each FAIL's quote is in that block's text as the page

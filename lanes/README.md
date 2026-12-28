@@ -204,7 +204,10 @@ slot's `RuntimeMaxSec` expiry and the listener's idle stop are not failures.
 **Aggregate limits.** `<name>.slice` holds every container (`--cgroup-parent`) and slot unit of the
 lane: `MemoryMax`, `MemoryHigh`, `CPUQuota`, `CPUWeight`. systemd nests slices on dashes, so the
 provisioner also gives the parent (`greenbauer.slice` for `greenbauer-ci.slice`) the lane's
-`CPUWeight`. Every container runs with `--oom-score-adj 1000`. Lanes on one machine share it
+`CPUWeight`. Every container runs with `--oom-score-adj 1000`, and so does every step in it
+(`PIPELINE_JOB_OOMSCOREADJ`): when a job fills its container the kernel kills its largest process,
+so that step fails with its log, not the runner with the whole job. A container the job starts in its
+own Docker keeps the score Docker gives it, so this does not cover one that fills the memory. Lanes on one machine share it
 through each listener's best-effort memory admission: a lane starts a job only while
 `MemAvailable` covers one container's memory plus 2 GiB, and only while its own slice has room for one
 more container under its `MemoryHigh` (listener/README.md, rule 6): a slice at its cap stalls every
