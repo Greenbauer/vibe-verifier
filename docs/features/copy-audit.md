@@ -32,6 +32,7 @@ Drop `--soak` once ten pull requests in a row raised no false finding. `--allow 
 - `tests/test_copy_audit.py::test_a_shard_the_grader_could_not_run_cannot_run`
 - `tests/test_copy_audit.py::test_step_logs_without_a_record_cannot_run`
 - `tests/test_copy_audit.py::test_the_model_gets_each_distinct_on_site_block_once_in_an_empty_directory`
+- `tests/test_copy_audit.py::test_every_grader_runs_with_plugins_off_so_none_loads_the_accounts_plugin_catalog`
 - `tests/test_copy_audit.py::test_the_record_holds_the_pages_copy_and_leaves_out_values_code_and_hidden_text`
 - `tests/test_copy_audit.py::test_the_model_fails_each_bad_block_and_passes_the_same_screens_written_plainly`
 - `tests/test_copy_audit_wiring.py::test_the_codex_lane_grades_after_the_explorer_and_before_the_evidence_is_checked_and_kept`
@@ -48,3 +49,4 @@ Drop `--soak` once ten pull requests in a row raised no false finding. `--allow 
 - "The pull request adds it" is four consecutive whole words of the block on an added line of `git diff <base>...HEAD`, or, for a shorter label, the whole label as a string, an element's text or an added line of its own (`"Save"`, `>Save<`, JSX text on its own line), after decoding HTML entities and straightening quotes. A label's word inside code (`unsaved`, `row.quote_status`) is not the label. A code line that is nothing but a word equal to an existing failing label (a SQL column alone on its line) does count, so that label is reported as the pull request's. Copy assembled from fragments shorter than that, or from a translation file the diff does not touch, counts as existing.
 - The grade step takes the site as `site:` from the site step's outputs, not `site-file: qae-inputs/site-url`: the verify job writes that file, after the explore job, so naming it there graded nothing ("site file not found").
 - A shard the model could not grade (a usage limit, a timeout, or a reply still missing blocks or naming IDs it was not given after up to three runs within the shard's time limit) cannot run, in soak too, as every gate's could-not-run does; the explore job's step only warns, so the walk's own check stays its own.
+- The graders share the Codex home the explorer just used, and an explorer that ran some minutes leaves the account's plugin catalog there (277 MB on 2026-12-22). With plugins on, each grader reads it whole at start, about 1 GB, and four at once fill a 4 GB runner in seconds. `codex_command` in `gates/_proof_audit.py` turns plugins off for every grader; `features.remote_plugin=false` alone still reads the file.
