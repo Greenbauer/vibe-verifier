@@ -22,7 +22,7 @@ const PUTS = [
   /\.\s*(?:innerHTML|outerHTML|textContent|innerText)\s*\+?=(?!=)/,
   /\bdocument\s*\.\s*write(?:ln)?\s*\(/,
   /\.\s*(?:setContent|addStyleTag|addScriptTag)\s*\(/,   // Playwright's own, from browser_run_code_unsafe
-  /(?:\b(?:body|head|documentElement)|\b(?:querySelector|getElementById)\([^)]*\))\s*[?!]?\s*\.\s*append\s*\(/,
+  /(?:\b\w*[dD]ocument\s*\??\.\s*(?:body|head|documentElement)|\b(?:querySelector|getElementById)\([^)]*\))\s*[?!]?\s*\.\s*append\s*\(/,
 ];
 const MAKES = /\b(?:createElement(?:NS)?|createTextNode|createContextualFragment|cloneNode)\s*\(|\bnew\s+(?:Image|Option|Audio)\b/;
 const APPEND = /\.\s*append\s*\(/;
