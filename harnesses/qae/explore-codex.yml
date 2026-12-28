@@ -292,8 +292,10 @@ jobs:
                never set textContent, innerHTML or outerHTML on them, and never remove, replace or move them. The
                site's code owns those elements, and its next update throws on the ones you changed (on a React page,
                "NotFoundError: Failed to execute 'removeChild' on 'Node'"), an uncaught exception that fails the run.
-               To show what a script read, such as an API's answer, return it from the script or append an element of
-               your own to document.body.
+               Nor does a script add an element or text of its own to the page, not even to document.body: the harness
+               measures what every page shows, would report your addition as the site's own defect, and so refuses to
+               run such a script. Return what a script read, such as an API's answer, from the script and quote it in the
+               step's line; the step's screenshot shows the page as the site left it.
                A criterion may carry annotations in square brackets, and a gate checks its step log for them:
                - [ref: <key>] names a design reference, qae-inputs/references/<key>.png, which this repository's
                  workflow supplied; qae-inputs/references.md lists each with its width. Open the image and reach the
