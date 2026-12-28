@@ -1885,7 +1885,10 @@ So a script that would put something on the page is refused before it runs:
 ([above](#a-call-that-throws)), reads the code of `browser_evaluate` and `browser_run_code_unsafe` for the calls that
 insert or rewrite (`prepend`, `appendChild`, `innerHTML =`, `setContent`, ...). The explorer gets an error that says why
 and what to do instead: return what the script read and quote it in the step's line. Nothing in a refused script is sent,
-and the call is in the session log like any other. A script that reads, sends a request or appends to a `FormData` runs.
+so its call, in the session log like any other, never excuses a 4xx the page logged meanwhile
+([above](#a-request-the-explorers-own-script-sent)). A script that reads, sends a request or fills a `FormData` runs.
 In 399 script calls of twenty explorers on a consumer, the guard refuses three, each one a `<pre>` holding an API's
-answer. It reads code, not the page, so a script that appends bare text through a variable still gets by. Opening the
+answer. It matches the code's text, so it errs both ways: HTML parsed by setting a detached element's `innerHTML` is
+refused too (`DOMParser` runs), and a rarer way in (bare text appended through a variable, `Range.insertNode`,
+`nodeValue`) gets by and is measured as before. Opening the
 URL in a new tab is no substitute for the answer a script returns: it sends a `GET` the page never makes.

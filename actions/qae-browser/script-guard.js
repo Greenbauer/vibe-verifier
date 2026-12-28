@@ -7,10 +7,13 @@
 // update when a script rewrote its elements (2026-12-05). The prompt forbids both; this holds the explorer to it.
 //
 // session-log.js calls it before the handler of each tool that runs the explorer's code, so the harness's own scripts
-// never pass through it. It reads the code, not the page: a script that only reads, sends a request, or builds an element
-// it never inserts (a canvas to read a color from) runs as before. `append` is also how FormData, Headers and
-// URLSearchParams take a value, so it counts only on an element the code names or beside an element the code makes; a
-// script that appends bare text through a variable is not seen.
+// never pass through it. It matches the code's text for the usual ways to insert or rewrite, not what the code would do:
+//   - it cannot tell an element on the page from one a script only made, so parsing HTML by setting a detached element's
+//     innerHTML is refused too (DOMParser does the same and runs). `append` is also how FormData, Headers and
+//     URLSearchParams take a value, so it counts only on an element the code names or in code that also makes one;
+//   - a rarer way in (bare text appended through a variable, Range.insertNode, nodeValue) is not seen, and the audit then
+//     measures it as before.
+// A refused call sent nothing: the gates know it by how the error opens (gates/_session_log.py, never_ran).
 const fs = require("fs");
 
 const TOOLS = ["browser_evaluate", "browser_run_code_unsafe"];

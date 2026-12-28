@@ -31,7 +31,7 @@ outputs:
       --save-session leaves a call that throws out of session-*/session.md, and the gates read that log as
       what the explorer did, so the requests such a call sent read as the page's own. With the hook every
       call is logged, in order, with the console entries it caused. It also refuses, before it runs, a
-      script of the explorer's that would put anything on the page, which the layout and copy records
+      script of the explorer's whose code inserts or rewrites page content, which the layout and copy records
       would hold as the site's own.
     value: ${{ steps.install.outputs.session-log }}
 runs:

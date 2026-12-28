@@ -16,6 +16,8 @@ failed the run. The page never asked for it, so it is not the site's failure. A 
   alone when there is one, each file numbering its own requests), so a page that sent the same request too is still
   judged.
 
+A script the harness refused before it ran (actions/qae-browser/script-guard.js) sent nothing, so it excuses nothing.
+
 The excuse is by status and URL, as a declared refusal's is, and reaches both the request and its console line. A 5xx
 (the server failing whoever asked), a request that failed outright, an uncaught exception and any other console error
 are never excused: a script call's console entries are what appeared while it ran, which may be the page's own. What
@@ -30,7 +32,7 @@ import urllib.parse
 
 from _probe import SCRIPTS, Console, requests
 from _retry import exact, shown
-from _session_log import console_lines, network_texts, read, session_calls, tool_calls
+from _session_log import console_lines, network_texts, never_ran, read, session_calls, tool_calls
 
 ENTRY = re.compile(r"^\[ERROR\] Failed to load resource: the server responded with a status of (?P<status>4[0-9]{2})\b"
                    r".* @ (?P<url>\S+):[0-9]+$")
@@ -82,7 +84,7 @@ def scripted(root, console):
     per time the script names it, since a line beyond that arrived while it ran, from the page."""
     found = {}
     for name, args, result in (call for session in session_calls(root) for call in session):
-        if name in SCRIPTS:
+        if name in SCRIPTS and not never_ran(result):
             text = script_text(args)
             for (status, url), places in call_answers(root, console, result).items():
                 found.setdefault((status, url), set()).update(places[:names(text, url)])

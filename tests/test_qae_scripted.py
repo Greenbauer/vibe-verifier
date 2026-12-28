@@ -98,6 +98,19 @@ class PageCaused(ScriptedFixture):
         write(self.root, {"session-1/session.md": navigate() + shot("AC1", 1) + evaluate("() => document.title")})
         self.fails()
 
+    def test_a_404_logged_on_a_script_the_harness_refused_still_fails(self):
+        # The refused script named the URL and never ran, so the answer its call lists is the page's own. Once the
+        # explorer sends the request in a script that runs, the page's answer is one too many.
+        error = "Error: Not run, and nothing in it was sent: this script would put something on the page (.prepend()."
+        kept = call("browser_evaluate", {"function": IMPORT}, {"error": error, "events": refused()[1], "isError": True})
+        write(self.root, {"session-1/session.md": navigate() + shot("AC1", 1) + kept})
+        self.assertNotIn("excused", self.fails().stdout)
+        entry = refused()[0]
+        write(self.root, {"console-1.log": entry + entry,
+                          "network-1-pages.log": network((404, SITE + GUESSED), (404, SITE + GUESSED)),
+                          "session-1/session.md": navigate() + shot("AC1", 1) + kept + evaluate(events=refused(line=2)[1])})
+        self.assertIn("was requested by the page too: not excused", self.fails().stdout)
+
     def test_a_page_that_sent_the_same_request_too_still_fails(self):
         entry = refused()[0]
         write(self.root, {"console-1.log": entry + entry,

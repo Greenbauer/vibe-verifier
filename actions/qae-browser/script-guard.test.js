@@ -26,6 +26,7 @@ const RUN = {
   "a request whose answer is returned": "async () => { const r = await fetch('/api/quotes', { method: 'POST' }); return r.status + ' ' + await r.text(); }",
   "text and HTML read and compared": "() => [...document.querySelectorAll('button')].filter(x => x.textContent === 'Menu' || x.innerText == 'More').map(x => x.innerHTML)",
   "a request's own form, headers and query": "async () => { const form = new FormData(); form.append('file', new Blob(['x']), 'x.txt'); const q = new URLSearchParams(); q.append('a', '1'); return (await fetch('/upload?' + q, { method: 'POST', body: form })).status; }",
+  "HTML parsed with DOMParser": "() => new DOMParser().parseFromString('<h1>x</h1>', 'text/html').querySelector('h1').textContent",
   "a canvas that is never inserted": "() => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = 'red'; return c.fillStyle; }",
   "clicks and fields": "async page => { await page.getByRole('button', { name: 'Save' }).click(); await page.getByLabel('Name').fill('x'); }",
   "a result object with a textContent key": "() => ({ textContent: document.title })",

@@ -19,6 +19,8 @@ from pathlib import Path
 from helpers import ROOT, gate, make_repo
 from qae_browser import Explorer, Server
 
+from _session_log import never_ran, session_calls  # noqa: E402  (gates/, which helpers puts on the path)
+
 QAE_BROWSER = ROOT / "actions" / "qae-browser"
 ANSWER = '{"error":"Quotes are made for the period under way, 12.2026(B), not for 12.2026(A), which has closed."}'
 # An app's shell, whose main area scrolls: nothing in it is wider than a phone.
@@ -61,6 +63,7 @@ class Live(unittest.TestCase):
         explorer.call("browser_close")
         explorer.close()
         Path(root, "qae", "AC1.md").write_text("- step 1: asked for a closed period -> refused with 400\n")
+        self.logged = next(result for name, _, result in session_calls(root)[0] if name == "browser_evaluate") if guarded else ""
         captured = [json.loads(line) for line in Path(root, "widths.jsonl").read_text().splitlines()]
         self.assertEqual([(line.get("width"), line.get("audit")) for line in captured], [(375, None)])  # measured, in full
         found = [json.loads(line) for line in Path(root, "ui-audit.jsonl").read_text().splitlines()]
@@ -71,6 +74,7 @@ class Live(unittest.TestCase):
         answer, scrolls, judged = self.walk("/", SCRIPT)
         self.assertTrue(answer.get("isError"), answer)
         self.assertIn("Not run, and nothing in it was sent", answer["content"][0]["text"])
+        self.assertTrue(never_ran(self.logged), self.logged)  # as the gates read it: its script sent nothing
         self.assertEqual(scrolls, [])
         self.assertEqual(judged.returncode, 0, judged.stdout + judged.stderr)
 
